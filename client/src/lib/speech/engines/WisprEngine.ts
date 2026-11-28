@@ -34,7 +34,10 @@ export class WisprEngine implements SpeechEngine {
       !window.navigator?.mediaDevices?.getUserMedia ||
       typeof WebSocket === 'undefined'
     ) {
-      this.callbacks.onSwitchToBackup?.('Microphone or WebSocket API not supported in browser');
+      this.callbacks.onError({
+        type: 'unsupported',
+        message: 'Microphone or WebSocket API not supported in browser',
+      });
       throw new Error('Unsupported');
     }
 
@@ -54,7 +57,11 @@ export class WisprEngine implements SpeechEngine {
       }
       token = data.token;
     } catch (err) {
-      this.callbacks.onSwitchToBackup?.('Wispr Flow authentication failed; switching to backup voice');
+      this.callbacks.onError({
+        type: 'token-error',
+        message: 'Wispr Flow authentication failed to acquire token',
+        originalError: err,
+      });
       throw err;
     }
 
@@ -80,7 +87,11 @@ export class WisprEngine implements SpeechEngine {
         });
         throw err;
       }
-      this.callbacks.onSwitchToBackup?.('Audio capture failed; switching to backup voice');
+      this.callbacks.onError({
+        type: 'audio-capture',
+        message: 'Microphone audio capture failed',
+        originalError: err,
+      });
       throw err;
     }
 
@@ -93,7 +104,11 @@ export class WisprEngine implements SpeechEngine {
       socket = new WebSocket(wsUrl);
       this.ws = socket;
     } catch (err) {
-      this.callbacks.onSwitchToBackup?.('Failed to open Wispr socket; switching to backup voice');
+      this.callbacks.onError({
+        type: 'socket-error',
+        message: 'Failed to establish connection to Wispr WebSocket',
+        originalError: err,
+      });
       this.cleanup();
       throw err;
     }
@@ -101,7 +116,10 @@ export class WisprEngine implements SpeechEngine {
     // 8-second safety timeout per prompt rule
     this.timeoutTimer = setTimeout(() => {
       if (this.listening && !this.gotFinal) {
-        this.callbacks.onSwitchToBackup?.('Wispr response timed out (8s); switching to backup voice');
+        this.callbacks.onError({
+          type: 'timeout',
+          message: 'Wispr response timed out (8s)',
+        });
         this.cleanup();
       }
     }, 8000);
@@ -126,8 +144,12 @@ export class WisprEngine implements SpeechEngine {
         socket.send(JSON.stringify(startMsg));
         this.startAudioStreaming(stream);
         this.listening = true;
-      } catch {
-        this.callbacks.onSwitchToBackup?.('Wispr handshake failed; switching to backup voice');
+      } catch (err) {
+        this.callbacks.onError({
+          type: 'socket-error',
+          message: 'Wispr initial handshake message failed',
+          originalError: err,
+        });
         this.cleanup();
       }
     };
@@ -158,16 +180,23 @@ export class WisprEngine implements SpeechEngine {
       }
     };
 
-    socket.onerror = () => {
+    socket.onerror = (event) => {
       if (!this.gotFinal) {
-        this.callbacks.onSwitchToBackup?.('Wispr socket error; switching to backup voice');
+        this.callbacks.onError({
+          type: 'socket-error',
+          message: 'Wispr Flow streaming WebSocket encountered an error',
+          originalError: event,
+        });
         this.cleanup();
       }
     };
 
     socket.onclose = () => {
       if (this.listening && !this.gotFinal) {
-        this.callbacks.onSwitchToBackup?.('Wispr socket closed early; switching to backup voice');
+        this.callbacks.onError({
+          type: 'socket-error',
+          message: 'Wispr Flow socket closed prematurely',
+        });
         this.cleanup();
       }
     };

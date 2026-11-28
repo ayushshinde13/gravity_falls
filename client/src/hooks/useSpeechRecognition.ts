@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SILENCE_TIMEOUT_MS, LOW_CONFIDENCE_THRESHOLD } from '@/lib/constants';
 import {
-  BrowserEngine,
   WisprEngine,
   getDefaultEngineChoice,
   type SpeechEngine,
@@ -22,7 +21,6 @@ export interface UseSpeechRecognitionOptions {
   onLowConfidence: (candidateText?: string, confidence?: number) => void;
   onSilence: () => void;
   onPermissionDenied: () => void;
-  onEngineSwitch?: (from: SpeechEngineName, to: SpeechEngineName, reason: string) => void;
 }
 
 export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
@@ -34,10 +32,9 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     onLowConfidence,
     onSilence,
     onPermissionDenied,
-    onEngineSwitch,
   } = options;
 
-  const [activeEngineName, setActiveEngineName] = useState<SpeechEngineName>(getDefaultEngineChoice);
+  const [activeEngineName] = useState<SpeechEngineName>(getDefaultEngineChoice);
   const [isListening, setIsListening] = useState(false);
   const [permission, setPermission] = useState<MicPermissionState>('unknown');
   const [lastError, setLastError] = useState<SpeechError | null>(null);
@@ -58,23 +55,17 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     }
   }, []);
 
-  // Environment feature check
+  // Environment feature check - requires mediaDevices getUserMedia & WebSocket for Wispr Flow
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const hasMedia = Boolean(window.navigator?.mediaDevices?.getUserMedia);
-    const win = window as unknown as {
-      SpeechRecognition?: unknown;
-      webkitSpeechRecognition?: unknown;
-    };
-    const hasWebSpeech = Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+    const hasWebSocket = typeof WebSocket !== 'undefined';
 
-    if (!hasMedia && !hasWebSpeech) {
+    if (!hasMedia || !hasWebSocket) {
       setPermission('unsupported');
     }
   }, []);
-
-  const switchEngineRef = useRef<((to: SpeechEngineName, reason: string, overrideLocale?: string) => void) | null>(null);
 
   const stopListening = useCallback(() => {
     clearSilenceTimer();
@@ -105,9 +96,9 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     }
   }, [isSpeaking, isListening, stopListening]);
 
-  // Create active engine instance with hardened fallback callbacks
+  // Create active Wispr Flow engine instance
   const createEngine = useCallback(
-    (name: SpeechEngineName, overrideLocale?: string): SpeechEngine => {
+    (): SpeechEngine => {
       const callbacks = {
         onInterim: (text: string) => {
           setInterimTranscript(text);
@@ -155,57 +146,16 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
             return;
           }
 
-          // If current engine is Wispr and it fails, auto-fallback to browser engine
-          if (name === 'wispr') {
-            switchEngineRef.current?.('browser', `Wispr error: ${err.message}`, overrideLocale);
-            return;
-          }
-
-          // Otherwise trigger low confidence or silence for browser engine
-          if (err.type === 'audio-capture' || err.type === 'network') {
+          if (err.type === 'audio-capture' || err.type === 'network' || err.type === 'socket-error' || err.type === 'token-error' || err.type === 'timeout') {
             onLowConfidence();
-          }
-        },
-        onSwitchToBackup: (reason: string) => {
-          if (name === 'wispr') {
-            switchEngineRef.current?.('browser', reason, overrideLocale);
           }
         },
       };
 
-      if (name === 'wispr') {
-        return new WisprEngine(callbacks);
-      }
-      return new BrowserEngine(callbacks);
+      return new WisprEngine(callbacks);
     },
     [clearSilenceTimer, onInterim, onLowConfidence, onPermissionDenied, onSilence, onTranscript]
   );
-
-  const switchEngine = useCallback(
-    (to: SpeechEngineName, reason: string, overrideLocale?: string) => {
-      const from = activeEngineName;
-      if (from === to) return;
-
-      abortListening();
-      setActiveEngineName(to);
-      onEngineSwitch?.(from, to, reason);
-
-      // Seamlessly restart with backup engine for this attempt
-      setTimeout(() => {
-        const backupEngine = createEngine(to, overrideLocale);
-        engineRef.current = backupEngine;
-        try {
-          void backupEngine.start({ language, overrideLocale });
-          setIsListening(true);
-        } catch {
-          setIsListening(false);
-          onLowConfidence();
-        }
-      }, 50);
-    },
-    [abortListening, activeEngineName, createEngine, language, onEngineSwitch, onLowConfidence]
-  );
-  switchEngineRef.current = switchEngine;
 
   const startListening = useCallback(
     async (overrideLocale?: string) => {
@@ -234,7 +184,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
         // Ignore
       }
 
-      const activeEngine = createEngine(activeEngineName, overrideLocale);
+      const activeEngine = createEngine();
       engineRef.current = activeEngine;
 
       try {
@@ -258,11 +208,9 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
       } catch {
         setIsListening(false);
         isStartingRef.current = false;
-        // If Wispr start threw an exception, switchEngine was already called via onSwitchToBackup
       }
     },
     [
-      activeEngineName,
       clearSilenceTimer,
       createEngine,
       isListening,
@@ -295,6 +243,5 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     lastError,
     startListening,
     stopListening,
-    switchEngine,
   };
 }

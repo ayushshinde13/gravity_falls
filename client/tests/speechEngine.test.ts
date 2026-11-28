@@ -5,15 +5,8 @@ import { downsampleTo16k, float32ToInt16PCM, int16ToBase64 } from '../src/lib/sp
 import { LOW_CONFIDENCE_THRESHOLD } from '../src/lib/constants';
 
 describe('Engine Selection & Configuration', () => {
-  it('defaults to wispr engine when env is unset', () => {
-    delete process.env.NEXT_PUBLIC_STT_ENGINE;
+  it('exclusively selects wispr engine', () => {
     assert.equal(getDefaultEngineChoice(), 'wispr');
-  });
-
-  it('selects browser engine when NEXT_PUBLIC_STT_ENGINE is set to browser', () => {
-    process.env.NEXT_PUBLIC_STT_ENGINE = 'browser';
-    assert.equal(getDefaultEngineChoice(), 'browser');
-    delete process.env.NEXT_PUBLIC_STT_ENGINE;
   });
 });
 
@@ -148,35 +141,35 @@ describe('Wispr Flow Fallback Chain & Socket Flow (Mocked)', () => {
     assert.equal(finalResult, 'Station jabo cab lagbe');
   });
 
-  it('triggers backup fallback when socket encounters an error', () => {
+  it('handles socket error and triggers speech error callback', () => {
     const ws = new MockWebSocket();
-    let switchedToBackup = false;
-    let fallbackReason = '';
+    let errorFired = false;
+    let errorMessage = '';
 
-    const onSwitchToBackup = (reason: string) => {
-      switchedToBackup = true;
-      fallbackReason = reason;
+    const onError = (error: { type: string; message: string }) => {
+      errorFired = true;
+      errorMessage = error.message;
     };
 
     ws.onerror = () => {
-      onSwitchToBackup('Wispr socket error; switching to backup voice');
+      onError({ type: 'socket-error', message: 'Wispr socket encountered an error' });
     };
 
     ws.onerror();
 
-    assert.equal(switchedToBackup, true);
-    assert.ok(fallbackReason.includes('backup voice'));
+    assert.equal(errorFired, true);
+    assert.ok(errorMessage.includes('Wispr socket'));
   });
 
-  it('triggers backup fallback on premature socket close', () => {
+  it('handles premature socket close', () => {
     const ws = new MockWebSocket();
-    let switchedToBackup = false;
+    let closedPrematurely = false;
 
     ws.onclose = () => {
-      switchedToBackup = true;
+      closedPrematurely = true;
     };
 
     ws.close();
-    assert.equal(switchedToBackup, true);
+    assert.equal(closedPrematurely, true);
   });
 });

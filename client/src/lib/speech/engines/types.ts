@@ -1,4 +1,4 @@
-export type SpeechEngineName = 'wispr' | 'browser';
+export type SpeechEngineName = 'wispr';
 
 export type SpeechErrorType =
   | 'no-speech'
@@ -23,7 +23,6 @@ export interface SpeechEngineCallbacks {
   onInterim: (text: string) => void;
   onFinal: (transcript: string, alternatives: string[], confidence: number) => void;
   onError: (error: SpeechError) => void;
-  onSwitchToBackup?: (reason: string) => void;
 }
 
 export interface SpeechEngineStartOptions {

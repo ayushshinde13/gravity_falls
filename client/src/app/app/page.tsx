@@ -32,8 +32,6 @@ import { TranscriptView } from '@/components/voice/TranscriptView';
 import { SummaryStrip } from '@/components/dashboard/SummaryStrip';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAssistant } from '@/hooks/useAssistant';
-import { containsWakeWord } from '@/lib/speech/nlu';
-import { SPEECH_LOCALES } from '@/lib/speech/languages';
 import type { TaskId } from '@/types/intent';
 
 function VoiceDemoInner() {
@@ -62,8 +60,6 @@ function VoiceDemoInner() {
 
   const isDebug = searchParams.get('debug') === '1';
   const voiceInv = getVoiceInventory();
-  const [wakeWordActive, setWakeWordActive] = useState(false);
-  const wakeRecRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const handledQueryRef = useRef<string | null>(null);
 
   // Trigger task if navigated from landing tile (/app?task=...)
@@ -78,77 +74,6 @@ function VoiceDemoInner() {
       triggerTaskFromTap(taskParam);
     }
   }, [content.tasks, searchParams, triggerTaskFromTap]);
-
-  // Optional wake-word listener ("Sahayak") when toggled on and not already actively listening
-  useEffect(() => {
-    if (!wakeWordActive || isListening || !isSpeechSupported) {
-      wakeRecRef.current?.abort();
-      wakeRecRef.current = null;
-      return;
-    }
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        continuous: boolean;
-        interimResults: boolean;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        continuous: boolean;
-        interimResults: boolean;
-        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort: () => void;
-      };
-    };
-
-    const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
-    if (!Ctor) return;
-
-    const rec = new Ctor();
-    rec.lang = SPEECH_LOCALES[language];
-    rec.continuous = true;
-    rec.interimResults = true;
-
-    rec.onresult = (event) => {
-      const idx = event.results.length - 1;
-      if (idx < 0) return;
-      const transcript = event.results[idx][0]?.transcript ?? '';
-      if (containsWakeWord(transcript)) {
-        rec.stop();
-        toggleMic();
-      }
-    };
-
-    rec.onerror = () => {
-      setWakeWordActive(false);
-    };
-
-    try {
-      rec.start();
-      wakeRecRef.current = rec;
-    } catch {
-      setWakeWordActive(false);
-    }
-
-    return () => {
-      try {
-        rec.abort();
-      } catch {
-        // Ignore
-      }
-    };
-  }, [isListening, isSpeechSupported, language, toggleMic, wakeWordActive]);
 
   const showMicBanner =
     micPermission === 'denied' || micPermission === 'unsupported' || !isSpeechSupported;
@@ -168,14 +93,10 @@ function VoiceDemoInner() {
           <StatusBadge phase={state.phase} />
           {/* STT Engine Badge for Judges & Hackathon Visibility */}
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold ${
-              engine === 'wispr'
-                ? 'border-2 border-[#1F5D3A] bg-[#E8F5E9] text-[#1F5D3A]'
-                : 'border-2 border-[#B25E00] bg-[#FFF3E0] text-[#B25E00]'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1F5D3A] bg-[#E8F5E9] px-3 py-1.5 text-[14px] font-bold text-[#1F5D3A]"
           >
-            <span className={`h-2.5 w-2.5 rounded-full ${engine === 'wispr' ? 'bg-[#1F5D3A]' : 'bg-[#B25E00]'}`} />
-            Voice: {engine === 'wispr' ? 'Wispr Flow' : 'Backup'}
+            <span className="h-2.5 w-2.5 rounded-full bg-[#1F5D3A]" />
+            Voice: Wispr Flow
           </span>
         </div>
 
@@ -213,35 +134,6 @@ function VoiceDemoInner() {
               <h1 className="font-serif text-[30px] font-bold text-[#1A1A17]">
                 {content.demo.pageTitle}
               </h1>
-
-              {isSpeechSupported && (
-                <div className="flex flex-col items-end gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setWakeWordActive((prev) => !prev)}
-                    aria-pressed={wakeWordActive}
-                    className={`inline-flex min-h-[48px] items-center gap-2 rounded-full border-2 border-[#1A1A17] px-4 py-2 text-[16px] font-bold ${
-                      wakeWordActive
-                        ? 'bg-[#1F5D3A] text-[#FFFFFF]'
-                        : 'bg-[#FBF6EC] text-[#1A1A17]'
-                    }`}
-                  >
-                    <Mic className="h-5 w-5" aria-hidden="true" />
-                    <span>
-                      {wakeWordActive
-                        ? content.demo.wakeWordActive
-                        : content.demo.wakeWordToggle}
-                    </span>
-                  </button>
-                  <p className="text-[12px] font-medium text-[#4A473F]">
-                    {language === 'bn'
-                      ? 'ঐচ্ছিক (ডিফল্ট বন্ধ)। মাইক অন রাখে। ট্যাপ-টু-স্পিক ডিফল্ট।'
-                      : language === 'hi'
-                        ? 'वैकल्पिक (डिफ़ॉल्ट बंद)। माइक खुला रखता है। टैप-टू-स्पीक डिफ़ॉल्ट है।'
-                        : 'Optional (default OFF). Keeps mic on. Tap-to-speak is default.'}
-                  </p>
-                </div>
-              )}
             </div>
 
             {/* Mic Permission / Unsupported Explanation */}
@@ -500,7 +392,7 @@ function VoiceDemoInner() {
             <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
               <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Active STT Engine</p>
               <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
-                {engine === 'wispr' ? 'Wispr Flow (Default)' : 'Web Speech API (Backup)'}
+                Wispr Flow (WebSocket)
               </p>
             </div>
 

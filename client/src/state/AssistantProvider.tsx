@@ -421,10 +421,6 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     onLowConfidence: handleLowConfidence,
     onSilence: handleSilence,
     onPermissionDenied: handlePermissionDenied,
-    onEngineSwitch: () => {
-      setEngineNotice('Switching to backup voice');
-      setTimeout(() => setEngineNotice(null), 4000);
-    },
   });
   startListeningRef.current = startListening;
 

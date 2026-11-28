@@ -15,7 +15,7 @@ Standard digital interfaces present severe cognitive, visual, and motor barriers
 ### 1.2 The Sahayak Architectural Solution
 Sahayak operates on five non-negotiable architectural pillars:
 1. **Zero-Friction Identity**: No login, signup, phone numbers, passwords, or OTP forms. Every session attaches the pre-seeded resident **Basanti Roy** (Gariahat, Kolkata) via server-side middleware and client-side constant `demo_user_kolkata`.
-2. **Strictly Hands-Free & Zero-Typing**: Primary interaction is speech-driven via Web Speech API, with oversized (48px+) high-contrast tap fallbacks.
+2. **Strictly Hands-Free & Zero-Typing**: Primary interaction is speech-driven via Wispr Flow (WebSocket streaming 16kHz PCM), with oversized (48px+) high-contrast tap fallbacks.
 3. **Mandatory Confirmation Safety Gate**: No financial transaction, ride booking, call, order, or alert executes without an explicit affirmative response (*"Yes"*, *"Haan"*, *"Hyan"*, *"Thik ache"*) verbally or tapped. This is enforced atomically at both the client and server levels.
 4. **Visible Demo Badging**: All simulated external services (Kolkata yellow taxis, CESC electricity bills, pharmacy deliveries, emergency alerts) display an explicit `Demo` badge.
 5. **Fail-Safe Offline Resilience**: If the backend server is unreachable or offline, the client automatically falls back to in-browser local NLU so the voice assistant never fails during an interaction.
@@ -28,7 +28,7 @@ Sahayak operates on five non-negotiable architectural pillars:
 flowchart TD
     subgraph Client ["Client (Next.js 14 App Router — Port 3000)"]
         UI["Landing Page (/) & Voice Assistant (/app)"]
-        SpeechIn["Web Speech API (SpeechRecognition)"]
+        SpeechIn["Wispr Flow (WebSocket PCM STT)"]
         TTS["SpeechSynthesis (bn-IN, hi-IN, en-IN)"]
         FSM["Assistant State Machine (7 Phases)"]
         LocalNLU["Client-Side Fallback NLU Engine"]
@@ -197,7 +197,7 @@ erDiagram
 User Voice Input: "Ekta cab book koro station jabo, AC lagbe na"
        │
        ▼
-[Web Speech API] captures audio -> transcript: "Ekta cab book koro station jabo, AC lagbe na"
+[Wispr Flow STT] captures audio -> transcript: "Ekta cab book koro station jabo, AC lagbe na"
        │
        ▼
 [POST /api/understand]
