@@ -234,7 +234,11 @@ function VoiceDemoInner() {
                     </span>
                   </button>
                   <p className="text-[12px] font-medium text-[#4A473F]">
-                    Optional (default OFF). Keeps mic on. Tap-to-speak is default.
+                    {language === 'bn'
+                      ? 'ঐচ্ছিক (ডিফল্ট বন্ধ)। মাইক অন রাখে। ট্যাপ-টু-স্পিক ডিফল্ট।'
+                      : language === 'hi'
+                        ? 'वैकल्पिक (डिफ़ॉल्ट बंद)। माइक खुला रखता है। टैप-टू-स्पीक डिफ़ॉल्ट है।'
+                        : 'Optional (default OFF). Keeps mic on. Tap-to-speak is default.'}
                   </p>
                 </div>
               )}
