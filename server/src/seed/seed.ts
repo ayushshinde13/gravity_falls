@@ -38,13 +38,13 @@ export async function seed(): Promise<void> {
   // 1. Create Demo User
   await User.create({
     _id: DEMO_USER_ID,
-    name: 'Basanti Roy',
+    name: 'Demo User (Gariahat)',
     preferredLanguage: 'bn',
     homeAddress: 'Gariahat, Kolkata',
     cescConsumerId: 'CESC-700019',
     voiceRate: 0.86,
   });
-  logger.info('Demo user created (Basanti Roy, Gariahat, Kolkata)');
+  logger.info('Demo user created (Demo User (Gariahat), Gariahat, Kolkata)');
 
   // 2. Create Contacts
   for (const c of contactsData) {

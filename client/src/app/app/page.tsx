@@ -473,6 +473,7 @@ function VoiceDemoInner() {
                     ? state.details.data.locationLabel
                     : undefined
                 }
+                onConfirm={confirmCurrentTask}
                 onCancel={cancelCurrentTask}
               />
             )}

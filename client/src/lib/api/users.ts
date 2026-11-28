@@ -8,7 +8,7 @@ export async function getMe(): Promise<UserProfile> {
   } catch {
     return {
       _id: 'demo_user_kolkata',
-      name: 'Basanti Roy',
+      name: 'Demo User (Gariahat)',
       preferredLanguage: 'bn',
       homeAddress: 'Gariahat, Kolkata',
       cescConsumerId: 'CESC-700019',

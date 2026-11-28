@@ -26,8 +26,6 @@ export interface SiteContent {
     about: string;
     faqs: string;
     contact: string;
-    login: string;
-    signup: string;
     openMenu: string;
     closeMenu: string;
     languageLabel: string;
@@ -216,23 +214,5 @@ export interface SiteContent {
     clearBtn: string;
     completedBadge: string;
     cancelledBadge: string;
-  };
-  auth: {
-    loginTitle: string;
-    loginSubtitle: string;
-    signupTitle: string;
-    signupSubtitle: string;
-    nameLabel: string;
-    namePlaceholder: string;
-    phoneLabel: string;
-    phonePlaceholder: string;
-    loginBtn: string;
-    signupBtn: string;
-    switchToSignup: string;
-    switchToLogin: string;
-    privacyNote: string;
-    successTitle: string;
-    continueDemo: string;
-    backHome: string;
   };
 }

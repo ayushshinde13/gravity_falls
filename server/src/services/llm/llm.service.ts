@@ -16,7 +16,8 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
   const context = { userHome, userConsumerId };
 
   if (env.LLM_PROVIDER === 'mock') {
-    return keywordFallback(transcript, language, context);
+    const res = keywordFallback(transcript, language, context);
+    return { ...res, decisionSource: 'keywordFallback' };
   }
 
   // If real provider is configured (e.g. Gemini / OpenAI / Anthropics):
@@ -82,13 +83,16 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
     } else {
       // Generic fallback
       clearTimeout(timeout);
-      return keywordFallback(transcript, language, context);
+      const res = keywordFallback(transcript, language, context);
+      return { ...res, decisionSource: 'keywordFallback' };
     }
 
     const parsedJson = JSON.parse(rawOutput.replace(/```json|```/g, '').trim());
-    return LlmUnderstandOutputSchema.parse(parsedJson);
+    const validated = LlmUnderstandOutputSchema.parse(parsedJson);
+    return { ...validated, decisionSource: 'llm' };
   } catch (err) {
     logger.warn('LLM call failed or timed out, using keywordFallback:', err);
-    return keywordFallback(transcript, language, context);
+    const res = keywordFallback(transcript, language, context);
+    return { ...res, decisionSource: 'keywordFallback' };
   }
 }

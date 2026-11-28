@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npx --prefix ../server tsx --test tests/**/*.test.ts"
   },
   "dependencies": {
     "framer-motion": "^11.11.1",

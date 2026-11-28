@@ -54,11 +54,21 @@ describe('yesNo helpers', () => {
   });
 
   it('ensures whole-word matching so "na" never matches inside other words', () => {
-    // "ananya" contains "na", but should not trigger explicit No
+    // "ananya", "naam", "banana" contain "na", but should not trigger explicit No
     assert.equal(isExplicitNo('ananya'), false, 'ananya must NOT trigger No');
     assert.equal(isExplicitNo('banana'), false, 'banana must NOT trigger No');
+    assert.equal(isExplicitNo('naam'), false, 'naam must NOT trigger No');
     assert.equal(isExplicitNo('kake'), false, 'kake must NOT trigger No');
     assert.equal(isExplicitNo('natraj'), false, 'natraj must NOT trigger No');
+  });
+
+  it('ensures whole-word matching so "ha" never matches inside other words', () => {
+    // "howrah", "hospital", "haat", "bahaar" contain "ha", but should not trigger explicit Yes
+    assert.equal(isExplicitYes('howrah'), false, 'howrah must NOT trigger Yes');
+    assert.equal(isExplicitYes('hospital'), false, 'hospital must NOT trigger Yes');
+    assert.equal(isExplicitYes('haat'), false, 'haat must NOT trigger Yes');
+    assert.equal(isExplicitYes('bahaar'), false, 'bahaar must NOT trigger Yes');
+    assert.equal(isExplicitYes('hawa'), false, 'hawa must NOT trigger Yes');
   });
 
   it('rejects ambiguous or irrelevant input', () => {

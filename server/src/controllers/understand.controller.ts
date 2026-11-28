@@ -45,5 +45,6 @@ export const understand = asyncHandler(async (req: Request, res: Response) => {
     missingField: result.missingField,
     replyText: result.replyText,
     needsConfirmation: result.needsConfirmation,
+    decisionSource: result.decisionSource || 'keywordFallback',
   });
 });

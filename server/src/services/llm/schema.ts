@@ -19,6 +19,7 @@ export const LlmUnderstandOutputSchema = z.object({
   missingField: z.string().nullable().default(null),
   replyText: z.string(),
   needsConfirmation: z.boolean().default(false),
+  decisionSource: z.enum(['llm', 'keywordFallback']).optional(),
 });
 
 export type LlmUnderstandOutput = z.infer<typeof LlmUnderstandOutputSchema>;

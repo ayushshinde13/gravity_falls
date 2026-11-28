@@ -19,7 +19,7 @@ export async function demoUser(req: Request, res: Response, next: NextFunction):
     if (!user) {
       user = new User({
         _id: FIXED_DEMO_USER_ID,
-        name: 'Basanti Roy',
+        name: 'Demo User (Gariahat)',
         preferredLanguage: 'bn',
         homeAddress: 'Gariahat, Kolkata',
         cescConsumerId: 'CESC-700019',
@@ -30,7 +30,7 @@ export async function demoUser(req: Request, res: Response, next: NextFunction):
   } catch {
     req.user = {
       _id: FIXED_DEMO_USER_ID,
-      name: 'Basanti Roy',
+      name: 'Demo User (Gariahat)',
       preferredLanguage: 'bn',
       homeAddress: 'Gariahat, Kolkata',
       cescConsumerId: 'CESC-700019',

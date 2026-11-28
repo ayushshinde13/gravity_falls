@@ -26,12 +26,16 @@ export function keywordFallback(
   if (
     text.includes('sos') ||
     text.includes('emergency') ||
+    text.includes('help') ||
+    text.includes('fallen') ||
+    text.includes('fall') ||
     text.includes('bachao') ||
     text.includes('banchao') ||
     text.includes('sahajyo') ||
     text.includes('alert') ||
     text.includes('বিপদ') ||
     text.includes('বাঁচাও') ||
+    text.includes('সাহায্য') ||
     text.includes('मदद') ||
     text.includes('बचाओ')
   ) {

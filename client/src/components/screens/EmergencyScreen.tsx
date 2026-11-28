@@ -5,15 +5,15 @@ import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface EmergencyScreenProps {
-  seconds?: number;
   locationLabel?: string;
+  onConfirm?: () => void;
   onCancel?: () => void;
   interactive?: boolean;
 }
 
 export function EmergencyScreen({
-  seconds = 5,
   locationLabel,
+  onConfirm,
   onCancel,
   interactive = false,
 }: EmergencyScreenProps) {
@@ -36,20 +36,30 @@ export function EmergencyScreen({
         )}
         <p
           aria-live="polite"
-          className="mt-3 font-serif text-[28px] font-bold text-[#B3261E]"
+          className="mt-3 font-serif text-[18px] font-bold text-[#B3261E]"
         >
-          {s.countdownPrefix} {seconds}s
+          {content.demo.isThisRight}
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={!interactive}
-        className="min-h-[48px] w-full rounded-xl border-2 border-[#1A1A17] bg-[#B3261E] px-3 text-[18px] font-bold text-[#FFFFFF]"
-      >
-        {s.cancel}
-      </button>
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={!interactive}
+          className="min-h-[48px] w-full rounded-xl border-2 border-[#1A1A17] bg-[#B3261E] px-3 text-[18px] font-bold text-[#FFFFFF] hover:bg-[#8F1D17]"
+        >
+          {content.demo.confirmBtn}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={!interactive}
+          className="min-h-[48px] w-full rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-3 text-[18px] font-bold text-[#1A1A17] hover:bg-[#F3EBDC]"
+        >
+          {s.cancel}
+        </button>
+      </div>
     </div>
   );
 }

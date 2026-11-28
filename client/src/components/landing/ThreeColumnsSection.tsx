@@ -53,7 +53,7 @@ export function ThreeColumnsSection() {
           </div>
         </div>
 
-        {/* Column 2: Trusted by Kolkata */}
+        {/* Column 2: Voice Demo Scenarios */}
         <div className="flex flex-col justify-between rounded-3xl bg-[#FBF6EC] px-2 py-2 xl:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <button
