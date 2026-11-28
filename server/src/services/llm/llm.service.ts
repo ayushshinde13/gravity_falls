@@ -26,7 +26,40 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
 
     let rawOutput = '';
 
-    if (env.LLM_PROVIDER === 'gemini') {
+    if (env.LLM_PROVIDER === 'groq' || env.LLM_PROVIDER === 'openai') {
+      const endpoint =
+        env.LLM_PROVIDER === 'groq'
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : 'https://api.openai.com/v1/chat/completions';
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.LLM_API_KEY.trim()}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: env.LLM_MODEL,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            {
+              role: 'user',
+              content: `User Utterance: "${transcript}"\nUser Home: "${userHome || 'Gariahat, Kolkata'}"\nUser CESC ID: "${userConsumerId || 'CESC-700019'}"`,
+            },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.1,
+        }),
+      });
+      clearTimeout(timeout);
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => '');
+        throw new Error(`LLM HTTP ${res.status}: ${errBody.slice(0, 100)}`);
+      }
+      const data = (await res.json()) as any;
+      rawOutput = data?.choices?.[0]?.message?.content || '';
+    } else if (env.LLM_PROVIDER === 'gemini') {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.LLM_MODEL}:generateContent?key=${env.LLM_API_KEY}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -47,7 +80,7 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
       const data = (await res.json()) as any;
       rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else {
-      // Generic OpenAI-compatible endpoint
+      // Generic fallback
       clearTimeout(timeout);
       return keywordFallback(transcript, language, context);
     }
