@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   Clock,
   Mic,
-  Send,
   Settings,
   ShieldAlert,
 } from 'lucide-react';
@@ -30,6 +29,7 @@ import { ListeningIndicator } from '@/components/voice/ListeningIndicator';
 import { MicButton } from '@/components/voice/MicButton';
 import { StatusBadge } from '@/components/voice/StatusBadge';
 import { TranscriptView } from '@/components/voice/TranscriptView';
+import { SummaryStrip } from '@/components/dashboard/SummaryStrip';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAssistant } from '@/hooks/useAssistant';
 import { containsWakeWord } from '@/lib/speech/nlu';
@@ -53,7 +53,6 @@ function VoiceDemoInner() {
     resetToHome,
   } = useAssistant();
 
-  const [typedInput, setTypedInput] = useState('');
   const [wakeWordActive, setWakeWordActive] = useState(false);
   const wakeRecRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const handledQueryRef = useRef<string | null>(null);
@@ -142,13 +141,6 @@ function VoiceDemoInner() {
     };
   }, [isListening, isSpeechSupported, language, toggleMic, wakeWordActive]);
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!typedInput.trim()) return;
-    submitUtterance(typedInput);
-    setTypedInput('');
-  };
-
   const showMicBanner =
     micPermission === 'denied' || micPermission === 'unsupported' || !isSpeechSupported;
 
@@ -185,6 +177,14 @@ function VoiceDemoInner() {
         </div>
       </div>
 
+      {/* Today's Summary Strip (Reminders & Due Bills) */}
+      <div className="mt-6">
+        <SummaryStrip
+          onPayBillClick={() => triggerTaskFromTap('pay_bill')}
+          onReminderClick={() => triggerTaskFromTap('set_reminder')}
+        />
+      </div>
+
       <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         {/* Left/Main Voice Interaction Panel */}
         <div className="space-y-6 lg:col-span-8">
@@ -195,23 +195,28 @@ function VoiceDemoInner() {
               </h1>
 
               {isSpeechSupported && (
-                <button
-                  type="button"
-                  onClick={() => setWakeWordActive((prev) => !prev)}
-                  aria-pressed={wakeWordActive}
-                  className={`inline-flex min-h-[48px] items-center gap-2 rounded-full border-2 border-[#1A1A17] px-4 py-2 text-[16px] font-bold ${
-                    wakeWordActive
-                      ? 'bg-[#1F5D3A] text-[#FFFFFF]'
-                      : 'bg-[#FBF6EC] text-[#1A1A17]'
-                  }`}
-                >
-                  <Mic className="h-5 w-5" aria-hidden="true" />
-                  <span>
-                    {wakeWordActive
-                      ? content.demo.wakeWordActive
-                      : content.demo.wakeWordToggle}
-                  </span>
-                </button>
+                <div className="flex flex-col items-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setWakeWordActive((prev) => !prev)}
+                    aria-pressed={wakeWordActive}
+                    className={`inline-flex min-h-[48px] items-center gap-2 rounded-full border-2 border-[#1A1A17] px-4 py-2 text-[16px] font-bold ${
+                      wakeWordActive
+                        ? 'bg-[#1F5D3A] text-[#FFFFFF]'
+                        : 'bg-[#FBF6EC] text-[#1A1A17]'
+                    }`}
+                  >
+                    <Mic className="h-5 w-5" aria-hidden="true" />
+                    <span>
+                      {wakeWordActive
+                        ? content.demo.wakeWordActive
+                        : content.demo.wakeWordToggle}
+                    </span>
+                  </button>
+                  <p className="text-[12px] font-medium text-[#4A473F]">
+                    Optional (default OFF). Keeps mic on. Tap-to-speak is default.
+                  </p>
+                </div>
               )}
             </div>
 
@@ -282,8 +287,8 @@ function VoiceDemoInner() {
             {state.phase === 'emergency' && (
               <div className="mt-6">
                 <SosCard
-                  seconds={state.emergencySeconds}
                   data={state.details?.task === 'send_sos' ? state.details.data : undefined}
+                  onConfirm={confirmCurrentTask}
                   onCancel={cancelCurrentTask}
                 />
               </div>
@@ -295,73 +300,89 @@ function VoiceDemoInner() {
               </div>
             )}
 
-            {/* Simulated voice input box for desktop / silent testing */}
-            <form onSubmit={handleFormSubmit} className="mt-6 border-t-2 border-[#E3DACA] pt-5">
-              <label
-                htmlFor="voice-text-input"
-                className="block text-[18px] font-bold text-[#1A1A17]"
-              >
-                {content.demo.typeInsteadLabel}
-              </label>
-              <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-                <input
-                  id="voice-text-input"
-                  type="text"
-                  value={typedInput}
-                  onChange={(e) => setTypedInput(e.target.value)}
-                  placeholder={content.demo.typeInsteadPlaceholder}
-                  className="min-h-[52px] flex-1 rounded-xl border-2 border-[#1A1A17] bg-[#FBF6EC] px-4 text-[18px] text-[#1A1A17] placeholder:text-[#4A473F]"
-                />
-                <Button type="submit" variant="primary" className="shrink-0">
-                  <Send className="h-5 w-5" aria-hidden="true" />
-                  <span>{content.demo.sendButton}</span>
-                </Button>
-              </div>
-
-              {/* Sample mixed-language chips */}
-              <div className="mt-4">
-                <p className="text-[16px] font-bold text-[#1A1A17]">
-                  {content.demo.trySampleLabel}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {content.tasks.map((task) => (
+            {/* Quick sample utterance chips (Tap to speak / test hands-free) */}
+            <div className="mt-6 border-t-2 border-[#E3DACA] pt-5">
+              <p className="text-[16px] font-bold text-[#1A1A17]">
+                {content.demo.trySampleLabel}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {content.tasks.map((task) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => submitUtterance(task.sampleUtterance)}
+                    className="min-h-[48px] rounded-xl border-2 border-[#E3DACA] bg-[#FBF6EC] px-3.5 py-2 text-left text-[16px] font-semibold text-[#1A1A17] hover:border-[#1A1A17] hover:bg-[#F5B50A]"
+                  >
+                    {task.sampleUtterance}
+                  </button>
+                ))}
+                {state.phase === 'confirmation' && (
+                  <>
                     <button
-                      key={task.id}
                       type="button"
-                      onClick={() => submitUtterance(task.sampleUtterance)}
-                      className="min-h-[48px] rounded-xl border-2 border-[#E3DACA] bg-[#FBF6EC] px-3.5 py-2 text-left text-[16px] font-semibold text-[#1A1A17] hover:border-[#1A1A17] hover:bg-[#F5B50A]"
+                      onClick={() =>
+                        submitUtterance(language === 'bn' ? 'হ্যাঁ' : language === 'hi' ? 'हाँ' : 'Yes')
+                      }
+                      className="min-h-[48px] rounded-xl border-2 border-[#1F5D3A] bg-[#1F5D3A] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
                     >
-                      {task.sampleUtterance}
+                      {language === 'bn' ? '“হ্যাঁ”' : language === 'hi' ? '“हाँ”' : '“Yes”'}
                     </button>
-                  ))}
-                  {state.phase === 'confirmation' && (
-                    <>
+                    {state.details?.task === 'book_cab' && (
                       <button
                         type="button"
-                        onClick={() => submitUtterance('Haan')}
-                        className="min-h-[48px] rounded-xl border-2 border-[#1F5D3A] bg-[#1F5D3A] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
-                      >
-                        “Haan”
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => submitUtterance('AC lagbe')}
+                        onClick={() =>
+                          submitUtterance(
+                            language === 'bn' ? 'AC লাগবে' : language === 'hi' ? 'AC चाहिए' : 'Need AC'
+                          )
+                        }
                         className="min-h-[48px] rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[16px] font-bold text-[#1A1A17]"
                       >
-                        “AC lagbe”
+                        {language === 'bn' ? '“AC লাগবে”' : language === 'hi' ? '“AC चाहिए”' : '“Need AC”'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => submitUtterance('Na')}
-                        className="min-h-[48px] rounded-xl border-2 border-[#B3261E] bg-[#B3261E] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
-                      >
-                        “Na”
-                      </button>
-                    </>
-                  )}
-                </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        submitUtterance(language === 'bn' ? 'না' : language === 'hi' ? 'नहीं' : 'No')
+                      }
+                      className="min-h-[48px] rounded-xl border-2 border-[#B3261E] bg-[#B3261E] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
+                    >
+                      {language === 'bn' ? '“না”' : language === 'hi' ? '“नहीं”' : '“No”'}
+                    </button>
+                  </>
+                )}
+                {state.phase === 'emergency' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        submitUtterance(language === 'bn' ? 'হ্যাঁ' : language === 'hi' ? 'हाँ' : 'Yes')
+                      }
+                      className="min-h-[48px] rounded-xl border-2 border-[#B3261E] bg-[#B3261E] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
+                    >
+                      {language === 'bn'
+                        ? '“হ্যাঁ” (অ্যালার্ট পাঠান)'
+                        : language === 'hi'
+                          ? '“हाँ” (अलर्ट भेजें)'
+                          : '“Yes” (Send Alert)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        submitUtterance(language === 'bn' ? 'না' : language === 'hi' ? 'नहीं' : 'Cancel')
+                      }
+                      className="min-h-[48px] rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[16px] font-bold text-[#1A1A17]"
+                    >
+                      {language === 'bn'
+                        ? '“না” (বাতিল)'
+                        : language === 'hi'
+                          ? '“नहीं” (रद्द)'
+                          : '“No” (Cancel)'}
+                    </button>
+                  </>
+                )}
               </div>
-            </form>
+            </div>
           </div>
 
           {/* Tap fallback grid (always visible when mic denied, after 2 failures, or on home) */}
@@ -414,7 +435,6 @@ function VoiceDemoInner() {
             {state.phase === 'emergency' && (
               <EmergencyScreen
                 interactive
-                seconds={state.emergencySeconds}
                 locationLabel={
                   state.details?.task === 'send_sos'
                     ? state.details.data.locationLabel
@@ -433,7 +453,7 @@ function VoiceDemoInner() {
 export default function AppDemoPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FBF6EC] text-[#1A1A17]">
-      <Header activeSection="features" />
+      <Header />
       <Suspense fallback={<div className="flex-1 p-8 text-[20px]">Loading...</div>}>
         <VoiceDemoInner />
       </Suspense>

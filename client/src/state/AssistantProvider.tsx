@@ -13,12 +13,15 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useSpeechRecognition, type MicPermissionState } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
+import { isExplicitNo, isExplicitYes } from '@/lib/speech/yesNo';
 import {
   DEMO_CONTACTS,
-  EMERGENCY_COUNTDOWN_SECONDS,
   MAX_VOICE_FAILURES,
 } from '@/lib/constants';
-import { evaluateUtterance, formatReadbackReply } from '@/lib/speech/nlu';
+import { formatReadbackReply } from '@/lib/speech/nlu';
+import { understandUtterance } from '@/lib/api/understand';
+import { confirmPendingAction, cancelPendingAction } from '@/lib/api/actions';
+import { getHistory, deleteHistory } from '@/lib/api/history';
 import { getNextRetryLocale } from '@/lib/speech/retryStrategy';
 import { formatTimeNow, makeId } from '@/lib/utils';
 import {
@@ -77,91 +80,85 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const emergencyTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const thinkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [countdownVal, setCountdownVal] = useState(EMERGENCY_COUNTDOWN_SECONDS);
+  const bestCandidateRef = useRef<{ text: string; confidence: number } | null>(null);
+  const retryCountRef = useRef(0);
+  const pendingActionIdRef = useRef<string | null>(null);
 
-  const clearEmergencyTimer = useCallback(() => {
-    if (emergencyTimerRef.current) {
-      clearInterval(emergencyTimerRef.current);
-      emergencyTimerRef.current = null;
-    }
+  // Load history from API on mount
+  useEffect(() => {
+    getHistory().then((items) => {
+      if (items && items.length > 0) {
+        dispatch({ type: 'SET_HISTORY', items });
+      }
+    });
   }, []);
 
   useEffect(() => {
     return () => {
-      clearEmergencyTimer();
       if (thinkingTimerRef.current) clearTimeout(thinkingTimerRef.current);
     };
-  }, [clearEmergencyTimer]);
+  }, []);
 
   const startEmergencyFlow = useCallback(
     async (lang: AppLanguage) => {
-      clearEmergencyTimer();
       const geo = await fetchLocation();
       const sosDetails: TaskDetails = {
         task: 'send_sos',
         data: {
           locationLabel: geo.label,
           coordinates: geo.coordinates,
-          contactsNotified: DEMO_CONTACTS.filter((c) => c.isEmergency).map((c) => c.name),
+          contactsNotified: ['Rahul', 'Neighbour (Dr. Sen)'],
         },
       };
 
       const startReply =
         lang === 'bn'
-          ? 'Joruri SOS! 5 second-er moddhe poribar-ke location pathano hochhe. Cancel korte bolun Na.'
+          ? 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.'
           : lang === 'hi'
-            ? 'Emergency SOS! 5 second mein parivar ko location bheji ja rahi hai. Rokne ke liye Cancel dabayein.'
-            : 'Emergency SOS! Sharing your live location in 5 seconds. Tap Cancel to stop.';
+            ? 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.'
+            : 'Send help alert to Rahul and your neighbour now? Say yes.';
 
-      setCountdownVal(EMERGENCY_COUNTDOWN_SECONDS);
       dispatch({
         type: 'START_EMERGENCY',
         language: lang,
         details: sosDetails,
         replyText: startReply,
-        seconds: EMERGENCY_COUNTDOWN_SECONDS,
+        seconds: 0,
       });
       speak(startReply, lang);
-
-      let remaining = EMERGENCY_COUNTDOWN_SECONDS;
-      emergencyTimerRef.current = setInterval(() => {
-        remaining -= 1;
-        setCountdownVal(remaining);
-        dispatch({ type: 'TICK_EMERGENCY', seconds: remaining });
-        if (remaining <= 0) {
-          clearEmergencyTimer();
-          const sentMsg =
-            lang === 'bn'
-              ? 'Hoye geche. Poribar-ke emergency alert pathano hoyeche.'
-              : lang === 'hi'
-                ? 'Ho gaya. Parivar ko emergency alert bhej diya gaya hai.'
-                : 'Done. Emergency alert and location shared with your family.';
-          dispatch({
-            type: 'SET_DONE',
-            language: lang,
-            replyText: sentMsg,
-            historyItem: {
-              id: makeId(),
-              task: 'send_sos',
-              summary: summarizeTask(sosDetails),
-              timestamp: formatTimeNow(lang),
-              status: 'completed',
-            },
-          });
-          speak(sentMsg, lang);
-        }
-      }, 1000);
     },
-    [clearEmergencyTimer, fetchLocation, speak]
+    [fetchLocation, speak]
   );
 
-  const confirmCurrentTask = useCallback(() => {
+  const confirmCurrentTask = useCallback(async () => {
     const current = stateRef.current;
     if (!current.details) return;
     const lang = current.replyLanguage;
-    const doneWord = lang === 'bn' ? 'Hoye geche!' : lang === 'hi' ? 'Ho gaya!' : 'Done!';
+    const isSos = current.details.task === 'send_sos';
+    const actionId = pendingActionIdRef.current || `action-${Date.now()}`;
+    const initialSummary = summarizeTask(current.details);
+
+    let finalSummary = initialSummary;
+    try {
+      const res = await confirmPendingAction(actionId, initialSummary, lang);
+      if (res?.summary) finalSummary = res.summary;
+    } catch {
+      // Offline fallback already returns cleanly
+    }
+    pendingActionIdRef.current = null;
+
+    const doneWord = isSos
+      ? lang === 'bn'
+        ? 'Hoye geche. Emergency alert pathano hoyeche.'
+        : lang === 'hi'
+          ? 'Ho gaya. Emergency alert bhej diya gaya hai.'
+          : 'Done. Emergency alert has been sent.'
+      : lang === 'bn'
+        ? 'Hoye geche!'
+        : lang === 'hi'
+          ? 'Ho gaya!'
+          : 'Done!';
     dispatch({
       type: 'SET_DONE',
       language: lang,
@@ -169,7 +166,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       historyItem: {
         id: makeId(),
         task: current.details.task,
-        summary: summarizeTask(current.details),
+        summary: finalSummary,
         timestamp: formatTimeNow(lang),
         status: 'completed',
       },
@@ -177,11 +174,15 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     speak(doneWord, lang);
   }, [speak]);
 
-  const cancelCurrentTask = useCallback(() => {
-    clearEmergencyTimer();
+  const cancelCurrentTask = useCallback(async () => {
     cancelSpeech();
     const current = stateRef.current;
     const lang = current.replyLanguage;
+    const actionId = pendingActionIdRef.current;
+    if (actionId) {
+      void cancelPendingAction(actionId);
+      pendingActionIdRef.current = null;
+    }
     const msg =
       current.phase === 'emergency'
         ? content.demo.emergencyCancelled
@@ -201,93 +202,143 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         : undefined,
     });
     speak(msg, lang);
-  }, [cancelSpeech, clearEmergencyTimer, content.demo.cancelledReply, content.demo.emergencyCancelled, speak]);
+  }, [cancelSpeech, content.demo.cancelledReply, content.demo.emergencyCancelled, speak]);
 
   const processUtterance = useCallback(
-    (text: string) => {
+    async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       const current = stateRef.current;
 
+      bestCandidateRef.current = null;
+      retryCountRef.current = 0;
       dispatch({ type: 'START_THINKING', transcript: trimmed });
 
-      if (thinkingTimerRef.current) clearTimeout(thinkingTimerRef.current);
-      thinkingTimerRef.current = setTimeout(() => {
-        const result = evaluateUtterance(
-          trimmed,
-          language,
-          current.details,
-          current.missingField,
-          current.phase === 'confirmation'
-        );
-
-        if (result.triggerEmergency) {
-          void startEmergencyFlow(result.language);
+      if (current.phase === 'emergency') {
+        if (isExplicitYes(trimmed)) {
+          void confirmCurrentTask();
           return;
         }
-
-        if (current.phase === 'confirmation' && !result.needsConfirmation) {
-          if (result.details) {
-            confirmCurrentTask();
-          } else {
-            cancelCurrentTask();
-          }
+        if (isExplicitNo(trimmed)) {
+          void cancelCurrentTask();
           return;
         }
+      }
 
-        if (result.task === 'unknown') {
-          dispatch({
-            type: 'SET_UNKNOWN',
-            language: result.language,
-            replyText: result.replyText,
-          });
-          speak(result.replyText, result.language);
-          return;
-        }
+      const result = await understandUtterance(
+        trimmed,
+        language,
+        current.details,
+        current.missingField,
+        current.phase === 'confirmation',
+        pendingActionIdRef.current
+      );
 
-        if (result.missingField && result.details) {
-          dispatch({
-            type: 'SET_CLARIFYING',
-            language: result.language,
-            details: result.details,
-            missingField: result.missingField,
-            replyText: result.replyText,
-          });
-          speak(result.replyText, result.language);
-          return;
-        }
+      if (result.pendingActionId) {
+        pendingActionIdRef.current = result.pendingActionId;
+      }
 
-        if (result.details && result.needsConfirmation) {
-          dispatch({
-            type: 'SET_CONFIRMATION',
-            language: result.language,
-            details: result.details,
-            replyText: result.replyText,
-          });
-          speak(result.replyText, result.language);
+      if (result.triggerEmergency || result.task === 'send_sos') {
+        void startEmergencyFlow(result.language);
+        return;
+      }
+
+      if (current.phase === 'confirmation' && !result.needsConfirmation) {
+        if (result.details) {
+          void confirmCurrentTask();
+        } else {
+          void cancelCurrentTask();
         }
-      }, 450);
+        return;
+      }
+
+      if (result.task === 'unknown') {
+        dispatch({
+          type: 'SET_UNKNOWN',
+          language: result.language,
+          replyText: result.replyText,
+        });
+        speak(result.replyText, result.language);
+        return;
+      }
+
+      if (result.missingField && result.details) {
+        dispatch({
+          type: 'SET_CLARIFYING',
+          language: result.language,
+          details: result.details,
+          missingField: result.missingField,
+          replyText: result.replyText,
+        });
+        speak(result.replyText, result.language);
+        return;
+      }
+
+      if (result.details && result.needsConfirmation) {
+        dispatch({
+          type: 'SET_CONFIRMATION',
+          language: result.language,
+          details: result.details,
+          replyText: result.replyText,
+        });
+        speak(result.replyText, result.language);
+      }
     },
     [cancelCurrentTask, confirmCurrentTask, language, speak, startEmergencyFlow]
   );
 
-  const handleLowConfidence = useCallback(() => {
-    const nextFailures = stateRef.current.failureCount + 1;
-    const showFallback = nextFailures >= MAX_VOICE_FAILURES;
-    const reply =
-      language === 'bn'
-        ? 'Ektu aste bolben? Abar bolun.'
-        : language === 'hi'
-          ? 'Thoda dheere boliyega? Kripya dobara bolein.'
-          : 'Could you speak a bit slower? Please repeat.';
+  const startListeningRef = useRef<((loc?: string) => void) | null>(null);
 
-    dispatch({
-      type: 'RECORD_FAILURE',
-      replyText: reply,
-      showFallback,
-    });
-    speak(reply, language);
-  }, [language, speak]);
+  const handleLowConfidence = useCallback(
+    (candidateText?: string, confidence = 0) => {
+      if (candidateText && confidence > (bestCandidateRef.current?.confidence ?? 0)) {
+        bestCandidateRef.current = { text: candidateText, confidence };
+      }
+
+      const nextFailures = stateRef.current.failureCount + 1;
+      const showFallback = nextFailures >= MAX_VOICE_FAILURES;
+      retryCountRef.current += 1;
+
+      if (showFallback && bestCandidateRef.current?.text) {
+        const candidate = bestCandidateRef.current.text;
+        const readbackPrompt =
+          language === 'bn'
+            ? `Apni ki bolechhen "${candidate}"? Haan ba Na bolun.`
+            : language === 'hi'
+              ? `Kya aapne kaha "${candidate}"? Haan ya Na bolein.`
+              : `Did you mean "${candidate}"? Say yes or no.`;
+
+        dispatch({
+          type: 'RECORD_FAILURE',
+          replyText: readbackPrompt,
+          showFallback: true,
+        });
+        speak(readbackPrompt, language);
+        return;
+      }
+
+      const reply =
+        language === 'bn'
+          ? 'Ektu aste bolben? Abar bolun.'
+          : language === 'hi'
+            ? 'Thoda dheere boliyega? Kripya dobara bolein.'
+            : 'Could you speak a bit slower? Please repeat.';
+
+      dispatch({
+        type: 'RECORD_FAILURE',
+        replyText: reply,
+        showFallback,
+      });
+
+      const nextLocale = getNextRetryLocale(language, retryCountRef.current);
+      speak(reply, language, () => {
+        if (!showFallback) {
+          startListeningRef.current?.(nextLocale);
+        }
+      });
+    },
+    [language, speak]
+  );
 
   const handleSilence = useCallback(() => {
     if (stateRef.current.silenceAsked) return;
@@ -312,6 +363,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       onSilence: handleSilence,
       onPermissionDenied: handlePermissionDenied,
     });
+  startListeningRef.current = startListening;
 
   const toggleMic = useCallback(() => {
     if (isListening) {
@@ -340,7 +392,12 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       const presetMap: Record<Exclude<TaskId, 'send_sos'>, TaskDetails> = {
         book_cab: {
           task: 'book_cab',
-          data: { pickup: 'Home', drop: 'Station', ac: false, fareEstimate: 180 },
+          data: {
+            pickup: language === 'bn' ? 'বাড়ি' : language === 'hi' ? 'घर' : 'Home',
+            drop: language === 'bn' ? 'হাওড়া স্টেশন' : language === 'hi' ? 'हावड़ा स्टेशन' : 'Station',
+            ac: false,
+            fareEstimate: 180,
+          },
         },
         pay_bill: {
           task: 'pay_bill',
@@ -348,25 +405,41 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
             provider: 'CESC Limited (Kolkata)',
             consumerId: 'CESC-700019',
             amount: 1420,
-            dueDate: '15th of this month',
+            dueDate:
+              language === 'bn'
+                ? 'এই মাসের ১৫ তারিখ'
+                : language === 'hi'
+                  ? 'इस महीने की 15 तारीख'
+                  : '15th of this month',
           },
         },
         call_contact: {
           task: 'call_contact',
           data: {
             contactName: DEMO_CONTACTS[0].name,
-            relation: DEMO_CONTACTS[0].relation,
+            relation:
+              language === 'bn' ? 'ছেলে' : language === 'hi' ? 'बेटा' : DEMO_CONTACTS[0].relation,
             phoneMask: DEMO_CONTACTS[0].phoneMask,
           },
         },
         set_reminder: {
           task: 'set_reminder',
-          data: { medicine: 'Metformin', time: '8:00 PM' },
+          data: {
+            medicine:
+              language === 'bn' ? 'মেটফরমিন' : language === 'hi' ? 'मेटफॉर्मिन' : 'Metformin',
+            time: language === 'bn' ? 'রাত ৮:০০' : language === 'hi' ? 'रात 8:00' : '8:00 PM',
+          },
         },
         order_items: {
           task: 'order_items',
           data: {
-            items: ['BP & Sugar Medicines (30-day strip)'],
+            items: [
+              language === 'bn'
+                ? 'বিপি এবং সুগারের ওষুধ (৩০ দিনের স্ট্রিপ)'
+                : language === 'hi'
+                  ? 'बीपी और शुगर की दवाइयाँ (30-दिन की स्ट्रिप)'
+                  : 'BP & Sugar Medicines (30-day strip)',
+            ],
             totalEstimate: 540,
           },
         },
@@ -385,20 +458,20 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetToHome = useCallback(() => {
-    clearEmergencyTimer();
     cancelSpeech();
     stopListening();
     dispatch({ type: 'RESET_HOME' });
-  }, [cancelSpeech, clearEmergencyTimer, stopListening]);
+  }, [cancelSpeech, stopListening]);
 
-  const clearHistory = useCallback(() => {
+  const clearHistory = useCallback(async () => {
+    await deleteHistory();
     dispatch({ type: 'CLEAR_HISTORY' });
   }, []);
 
   return (
     <AssistantContext.Provider
       value={{
-        state: { ...state, emergencySeconds: countdownVal },
+        state,
         isListening,
         isSpeaking,
         micPermission: permission,

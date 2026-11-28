@@ -1,0 +1,61 @@
+import { env } from '../../config/env.js';
+import { logger } from '../../utils/logger.js';
+import { SYSTEM_PROMPT } from './prompt.js';
+import { LlmUnderstandOutput, LlmUnderstandOutputSchema } from './schema.js';
+import { keywordFallback } from './keywordFallback.js';
+
+interface UnderstandOptions {
+  transcript: string;
+  language?: 'bn' | 'hi' | 'en';
+  userHome?: string;
+  userConsumerId?: string;
+}
+
+export async function understandUtterance(options: UnderstandOptions): Promise<LlmUnderstandOutput> {
+  const { transcript, language = 'bn', userHome, userConsumerId } = options;
+  const context = { userHome, userConsumerId };
+
+  if (env.LLM_PROVIDER === 'mock') {
+    return keywordFallback(transcript, language, context);
+  }
+
+  // If real provider is configured (e.g. Gemini / OpenAI / Anthropics):
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000); // 4 second timeout
+
+    let rawOutput = '';
+
+    if (env.LLM_PROVIDER === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.LLM_MODEL}:generateContent?key=${env.LLM_API_KEY}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `${SYSTEM_PROMPT}\n\nUser Utterance: "${transcript}"\nUser Home: "${userHome || 'Gariahat, Kolkata'}"\nUser CESC ID: "${userConsumerId || 'CESC-700019'}"` }],
+            },
+          ],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+      });
+      clearTimeout(timeout);
+      if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
+      const data = (await res.json()) as any;
+      rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      // Generic OpenAI-compatible endpoint
+      clearTimeout(timeout);
+      return keywordFallback(transcript, language, context);
+    }
+
+    const parsedJson = JSON.parse(rawOutput.replace(/```json|```/g, '').trim());
+    return LlmUnderstandOutputSchema.parse(parsedJson);
+  } catch (err) {
+    logger.warn('LLM call failed or timed out, using keywordFallback:', err);
+    return keywordFallback(transcript, language, context);
+  }
+}

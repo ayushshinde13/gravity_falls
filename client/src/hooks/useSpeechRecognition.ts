@@ -44,7 +44,7 @@ interface UseSpeechRecognitionOptions {
   language: AppLanguage;
   onTranscript: (text: string) => void;
   onInterim?: (text: string) => void;
-  onLowConfidence: () => void;
+  onLowConfidence: (candidateText?: string, confidence?: number) => void;
   onSilence: () => void;
   onPermissionDenied: () => void;
 }
@@ -136,7 +136,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
         setIsListening(false);
 
         if (!text || (alt.confidence > 0 && alt.confidence < LOW_CONFIDENCE_THRESHOLD)) {
-          onLowConfidence();
+          onLowConfidence(text, alt.confidence);
           return;
         }
         onTranscript(text);

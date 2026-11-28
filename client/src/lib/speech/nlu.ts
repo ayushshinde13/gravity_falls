@@ -266,9 +266,9 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
       return `Reorder ${items}, total about ₹${total}. Is this right?`;
     }
     case 'send_sos': {
-      if (lang === 'bn') return 'Joruri SOS alert pathano hochhe.';
-      if (lang === 'hi') return 'Emergency SOS alert bheja ja raha hai.';
-      return 'Starting Emergency SOS alert.';
+      if (lang === 'bn') return 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.';
+      if (lang === 'hi') return 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.';
+      return 'Send help alert to Rahul and your neighbour now? Say yes.';
     }
   }
 }

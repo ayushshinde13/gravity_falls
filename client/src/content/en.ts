@@ -48,7 +48,7 @@ export const enContent: SiteContent = {
       id: 'book_cab',
       title: 'Book Cabs',
       shortLabel: 'Book Cab',
-      sampleUtterance: 'Ami bari theke station jabo, ekta cab book koro, AC lagbe na.',
+      sampleUtterance: 'Book a cab from home to station, no AC.',
     },
     {
       id: 'pay_bill',

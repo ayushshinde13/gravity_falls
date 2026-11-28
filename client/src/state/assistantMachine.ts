@@ -52,6 +52,7 @@ export type AssistantAction =
   | { type: 'SHOW_FALLBACK'; replyText: string }
   | { type: 'CANCEL_TASK'; replyText: string; historyItem?: HistoryItem }
   | { type: 'RESET_HOME' }
+  | { type: 'SET_HISTORY'; items: HistoryItem[] }
   | { type: 'CLEAR_HISTORY' };
 
 export const initialAssistantState: AssistantState = {
@@ -192,6 +193,11 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         history: [],
+      };
+    case 'SET_HISTORY':
+      return {
+        ...state,
+        history: action.items,
       };
     default:
       return state;

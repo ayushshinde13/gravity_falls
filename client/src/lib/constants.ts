@@ -2,10 +2,10 @@ import type { SavedContact, SavedEssential } from '@/types/intent';
 
 export const WAKE_WORDS = ['sahayak', 'sahay', 'সহায়ক', 'সাহায্য', 'सहायक'];
 
-export const SILENCE_TIMEOUT_MS = 8000;
+export const SILENCE_TIMEOUT_MS = 6000;
 export const LOW_CONFIDENCE_THRESHOLD = 0.65;
-export const MAX_VOICE_FAILURES = 2;
-export const EMERGENCY_COUNTDOWN_SECONDS = 5;
+export const MAX_VOICE_FAILURES = 3;
+export const FIXED_DEMO_USER_ID = 'demo_user_kolkata';
 
 export const DEMO_CONTACTS: SavedContact[] = [
   {

@@ -47,7 +47,7 @@ export const bnContent: SiteContent = {
       id: 'book_cab',
       title: 'ক্যাব বুক করুন',
       shortLabel: 'ক্যাব বুক',
-      sampleUtterance: 'Ami bari theke station jabo, ekta cab book koro, AC lagbe na.',
+      sampleUtterance: 'আমি বাড়ি থেকে স্টেশন যাব, একটা ক্যাব বুক করো, AC লাগবে না।',
     },
     {
       id: 'pay_bill',

@@ -128,7 +128,7 @@ export function HeroSection({ onWatchDemo }: HeroSectionProps) {
             </svg>
 
             {/* Top bar: Kolkata tag + Speak in mic pill (natural flow, zero overlap in en/hi/bn) */}
-            <div className="relative z-40 flex flex-wrap items-center justify-between gap-3 pb-2">
+            <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 pb-2">
               <div className="-rotate-3 px-1">
                 <p className="font-serif text-[20px] font-bold italic leading-tight text-[#1A1A17] sm:text-[23px]">
                   {content.brand.heroTag}

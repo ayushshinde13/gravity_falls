@@ -4,9 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "npm --prefix client run dev",
-    "build": "npm --prefix client run build",
+    "dev:server": "npm --prefix server run dev",
+    "build:client": "npm --prefix client run build",
+    "build:server": "npm --prefix server run build",
+    "build": "npm --prefix server run build && npm --prefix client run build",
     "start": "npm --prefix client run start",
-    "typecheck": "npm --prefix client run typecheck",
-    "lint": "npm --prefix client run lint"
+    "start:server": "npm --prefix server run start",
+    "seed": "npm --prefix server run seed",
+    "typecheck": "npm --prefix client run typecheck && npm --prefix server run typecheck",
+    "test": "cd server && npx tsx --test tests/**/*.test.ts ../client/tests/*.test.ts"
   }
 }

@@ -31,7 +31,7 @@ export function Header({ activeSection = 'home', onOpenModal }: HeaderProps) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-[#E3DACA] bg-[#FBF6EC]">
+    <header className="sticky top-0 z-50 border-b-2 border-[#E3DACA] bg-[#FBF6EC]">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 xl:px-8">
         <Link
           href="/"
@@ -86,19 +86,13 @@ export function Header({ activeSection = 'home', onOpenModal }: HeaderProps) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <LanguageSwitcher />
           <Link
-            href="/login"
-            className="inline-flex min-h-[48px] whitespace-nowrap items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[17px] font-bold text-[#1A1A17] transition-colors hover:bg-[#F3EBDC]"
+            href="/app"
+            className="inline-flex min-h-[48px] whitespace-nowrap items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#F5B50A] px-5 py-2 text-[17px] font-bold text-[#1A1A17] transition-colors hover:bg-[#e5a800]"
           >
-            {content.nav.login}
-          </Link>
-          <Link
-            href="/signup"
-            className="inline-flex min-h-[48px] whitespace-nowrap items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#F5B50A] px-4 py-2 text-[17px] font-bold text-[#1A1A17] transition-colors hover:bg-[#e5a800]"
-          >
-            {content.nav.signup}
+            {content.hero.tryDemo}
           </Link>
         </div>
 
@@ -159,20 +153,13 @@ export function Header({ activeSection = 'home', onOpenModal }: HeaderProps) {
               );
             })}
           </nav>
-          <div className="mt-4 grid grid-cols-2 gap-3 md:hidden">
+          <div className="mt-4 md:hidden">
             <Link
-              href="/login"
+              href="/app"
               onClick={() => setMobileOpen(false)}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[18px] font-bold text-[#1A1A17]"
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#F5B50A] px-4 py-2 text-[18px] font-bold text-[#1A1A17]"
             >
-              {content.nav.login}
-            </Link>
-            <Link
-              href="/signup"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-full border-2 border-[#1A1A17] bg-[#F5B50A] px-4 py-2 text-[18px] font-bold text-[#1A1A17]"
-            >
-              {content.nav.signup}
+              {content.hero.tryDemo}
             </Link>
           </div>
         </div>
