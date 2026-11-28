@@ -45,6 +45,13 @@ function VoiceDemoInner() {
     isSpeaking,
     micPermission,
     isSpeechSupported,
+    engine,
+    engineNotice,
+    alternatives,
+    confidence,
+    lastError,
+    lastAnswerPath,
+    getVoiceInventory,
     toggleMic,
     submitUtterance,
     triggerTaskFromTap,
@@ -53,6 +60,8 @@ function VoiceDemoInner() {
     resetToHome,
   } = useAssistant();
 
+  const isDebug = searchParams.get('debug') === '1';
+  const voiceInv = getVoiceInventory();
   const [wakeWordActive, setWakeWordActive] = useState(false);
   const wakeRecRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const handledQueryRef = useRef<string | null>(null);
@@ -148,7 +157,7 @@ function VoiceDemoInner() {
     <main className="mx-auto flex-1 max-w-7xl px-4 py-8 sm:px-6 xl:px-8">
       {/* Top action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#E3DACA] pb-5">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/"
             className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[18px] font-semibold text-[#1A1A17] hover:bg-[#F5B50A]"
@@ -157,6 +166,17 @@ function VoiceDemoInner() {
             <span>{content.demo.backHome}</span>
           </Link>
           <StatusBadge phase={state.phase} />
+          {/* STT Engine Badge for Judges & Hackathon Visibility */}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold ${
+              engine === 'wispr'
+                ? 'border-2 border-[#1F5D3A] bg-[#E8F5E9] text-[#1F5D3A]'
+                : 'border-2 border-[#B25E00] bg-[#FFF3E0] text-[#B25E00]'
+            }`}
+          >
+            <span className={`h-2.5 w-2.5 rounded-full ${engine === 'wispr' ? 'bg-[#1F5D3A]' : 'bg-[#B25E00]'}`} />
+            Voice: {engine === 'wispr' ? 'Wispr Flow' : 'Backup'}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -251,6 +271,15 @@ function VoiceDemoInner() {
             <div className="mt-6 flex flex-col items-center gap-4 rounded-2xl border-2 border-[#E3DACA] bg-[#FBF6EC] p-6">
               <MicButton isListening={isListening} onClick={toggleMic} />
               <ListeningIndicator active={isListening} />
+
+              {/* Calm engine switch notice */}
+              {engineNotice && (
+                <p className="inline-flex items-center gap-2 rounded-xl border-2 border-[#B25E00] bg-[#FFF3E0] px-4 py-1.5 text-[15px] font-bold text-[#B25E00]">
+                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>{engineNotice}</span>
+                </p>
+              )}
+
               {state.interimTranscript && (
                 <p className="text-center font-serif text-[20px] font-bold text-[#1A1A17]">
                   “{state.interimTranscript}”
@@ -446,6 +475,102 @@ function VoiceDemoInner() {
           </PhoneFrame>
         </aside>
       </div>
+
+      {/* Hackathon Debug Panel (shown only with ?debug=1) */}
+      {isDebug && (
+        <section
+          aria-label="Speech Layer Diagnostics"
+          className="mt-10 rounded-3xl border-2 border-[#1A1A17] bg-[#FFFFFF] p-6 shadow-sm"
+        >
+          <div className="flex items-center justify-between border-b-2 border-[#E3DACA] pb-3">
+            <h2 className="font-serif text-[20px] font-bold text-[#1A1A17]">
+              Speech Layer Diagnostics (?debug=1)
+            </h2>
+            <span className="rounded-full bg-[#1A1A17] px-3 py-1 text-[12px] font-semibold text-[#FFFFFF]">
+              Live Diagnostics
+            </span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Active STT Engine</p>
+              <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
+                {engine === 'wispr' ? 'Wispr Flow (Default)' : 'Web Speech API (Backup)'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Language Context</p>
+              <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
+                {language.toUpperCase()} ({language === 'bn' ? 'Bengali' : language === 'hi' ? 'Hindi' : 'English'})
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Decision Pipeline</p>
+              <p className="mt-1 text-[16px] font-bold text-[#1F5D3A]">
+                {lastAnswerPath}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Failure Count</p>
+              <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
+                {state.failureCount} / 3 (Max)
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Raw Transcript</p>
+              <p className="mt-1 font-mono text-[14px] text-[#1A1A17] break-words">
+                {state.transcript || 'None (ready for speech)'}
+              </p>
+
+              <p className="mt-3 text-[12px] font-bold uppercase tracking-wider text-[#736F65]">
+                Alternatives (Confidence: {(confidence * 100).toFixed(0)}%)
+              </p>
+              <ul className="mt-1 space-y-1 font-mono text-[13px] text-[#4A473F]">
+                {alternatives.length > 0 ? (
+                  alternatives.map((alt, idx) => (
+                    <li key={idx}>
+                      #{idx + 1}: “{alt}”
+                    </li>
+                  ))
+                ) : (
+                  <li>None recorded yet</li>
+                )}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Device Speech Synthesis Voices</p>
+              <div className="mt-2 flex flex-wrap gap-2 text-[13px]">
+                <span className={`rounded-lg px-2.5 py-1 font-bold ${voiceInv.bnFound ? 'bg-[#E8F5E9] text-[#1F5D3A]' : 'bg-[#FFEBEE] text-[#B3261E]'}`}>
+                  Bengali (bn): {voiceInv.bnFound ? 'Installed' : 'Hindi/English Fallback'}
+                </span>
+                <span className={`rounded-lg px-2.5 py-1 font-bold ${voiceInv.hiFound ? 'bg-[#E8F5E9] text-[#1F5D3A]' : 'bg-[#FFEBEE] text-[#B3261E]'}`}>
+                  Hindi (hi): {voiceInv.hiFound ? 'Installed' : 'Unavailable'}
+                </span>
+                <span className={`rounded-lg px-2.5 py-1 font-bold ${voiceInv.enFound ? 'bg-[#E8F5E9] text-[#1F5D3A]' : 'bg-[#FFEBEE] text-[#B3261E]'}`}>
+                  English (en): {voiceInv.enFound ? 'Installed' : 'Unavailable'}
+                </span>
+              </div>
+
+              <p className="mt-3 text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Last Speech Error</p>
+              <p className="mt-1 text-[14px] text-[#1A1A17]">
+                {lastError ? `${lastError.type}: ${lastError.message}` : 'None (Healthy)'}
+              </p>
+
+              <p className="mt-3 text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Audio Privacy</p>
+              <p className="mt-1 text-[13px] text-[#4A473F]">
+                Streaming buffer only. No audio is stored on disk or server.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
     </main>
   );
 }

@@ -8,6 +8,7 @@ import favouritesRoutes from './favourites.routes.js';
 import historyRoutes from './history.routes.js';
 import usersRoutes from './users.routes.js';
 import summaryRoutes from './summary.routes.js';
+import voiceRoutes from './voice.routes.js';
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/favourites', favouritesRoutes);
 router.use('/history', historyRoutes);
 router.use('/users', usersRoutes);
 router.use('/summary', summaryRoutes);
+router.use('/voice', voiceRoutes);
 
 export default router;

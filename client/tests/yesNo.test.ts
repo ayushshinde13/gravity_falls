@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExplicitYes, isExplicitNo } from '../src/lib/speech/yesNo.js';
+import { isExplicitYes, isExplicitNo, checkAlternativesYesNo } from '../src/lib/speech/yesNo.js';
 
 describe('yesNo helpers', () => {
-  it('correctly matches yes words', () => {
+  it('correctly matches yes words across Roman, Bengali, and Devanagari scripts', () => {
     const yesInputs = [
       'haan',
       'hyan',
@@ -13,7 +13,12 @@ describe('yesNo helpers', () => {
       'okay',
       'ji',
       'হ্যাঁ',
+      'হ্যা',
+      'ঠিক আছে',
+      'जी',
       'हाँ',
+      'हां',
+      'ठीक है',
       'haanji',
       'ok thik ache',
     ];
@@ -24,16 +29,22 @@ describe('yesNo helpers', () => {
     }
   });
 
-  it('correctly matches no words', () => {
+  it('correctly matches no words across Roman, Bengali, and Devanagari scripts', () => {
     const noInputs = [
       'na',
       'nahi',
       'cancel',
       'thak',
       'না',
+      'নাহ',
+      'নয়',
+      'নাহ',
       'नहीं',
-      'stop',
-      'ruko',
+      'ना',
+      'रुको',
+      'বাতিল',
+      'रद्द',
+      'রদ্দ',
     ];
 
     for (const input of noInputs) {
@@ -42,10 +53,24 @@ describe('yesNo helpers', () => {
     }
   });
 
+  it('ensures whole-word matching so "na" never matches inside other words', () => {
+    // "ananya" contains "na", but should not trigger explicit No
+    assert.equal(isExplicitNo('ananya'), false, 'ananya must NOT trigger No');
+    assert.equal(isExplicitNo('banana'), false, 'banana must NOT trigger No');
+    assert.equal(isExplicitNo('kake'), false, 'kake must NOT trigger No');
+    assert.equal(isExplicitNo('natraj'), false, 'natraj must NOT trigger No');
+  });
+
   it('rejects ambiguous or irrelevant input', () => {
     assert.equal(isExplicitYes('howrah jabo'), false);
     assert.equal(isExplicitNo('howrah jabo'), false);
     assert.equal(isExplicitYes(''), false);
     assert.equal(isExplicitNo(''), false);
+  });
+
+  it('evaluates all alternatives correctly', () => {
+    assert.equal(checkAlternativesYesNo(['kothay jabo', 'thik ache', 'unknown']), 'yes');
+    assert.equal(checkAlternativesYesNo(['kichu na', 'বাতিল', 'something']), 'no');
+    assert.equal(checkAlternativesYesNo(['howrah station', 'gariahat']), null);
   });
 });

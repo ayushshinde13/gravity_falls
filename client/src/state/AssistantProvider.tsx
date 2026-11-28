@@ -12,8 +12,9 @@ import React, {
 import { useLanguage } from '@/context/LanguageContext';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useSpeechRecognition, type MicPermissionState } from '@/hooks/useSpeechRecognition';
-import { useSpeechSynthesis } from '@/hooks/useSpeechSynthesis';
-import { isExplicitNo, isExplicitYes } from '@/lib/speech/yesNo';
+import { useSpeechSynthesis, type VoiceInventory } from '@/hooks/useSpeechSynthesis';
+import { isExplicitNo, isExplicitYes, checkAlternativesYesNo } from '@/lib/speech/yesNo';
+import type { SpeechEngineName, SpeechError } from '@/lib/speech/engines';
 import {
   DEMO_CONTACTS,
   MAX_VOICE_FAILURES,
@@ -37,6 +38,13 @@ interface AssistantContextValue {
   isSpeaking: boolean;
   micPermission: MicPermissionState;
   isSpeechSupported: boolean;
+  engine: SpeechEngineName;
+  engineNotice: string | null;
+  alternatives: string[];
+  confidence: number;
+  lastError: SpeechError | null;
+  lastAnswerPath: string;
+  getVoiceInventory: () => VoiceInventory;
   toggleMic: () => void;
   submitUtterance: (text: string) => void;
   triggerTaskFromTap: (taskId: TaskId) => void;
@@ -74,7 +82,11 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     ...initialAssistantState,
     replyLanguage: language,
   });
-  const { isSpeaking, speak, cancelSpeech } = useSpeechSynthesis();
+  const [engineNotice, setEngineNotice] = useState<string | null>(null);
+  const [lastAnswerPath, setLastAnswerPath] = useState<string>('Wispr Flow');
+  const { isSpeaking, speak, cancelSpeech, getVoiceInventory } = useSpeechSynthesis({
+    voiceRate: 0.85,
+  });
   const { fetchLocation } = useGeolocation();
 
   const stateRef = useRef(state);
@@ -95,8 +107,9 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const timer = thinkingTimerRef.current;
     return () => {
-      if (thinkingTimerRef.current) clearTimeout(thinkingTimerRef.current);
+      if (timer) clearTimeout(timer);
     };
   }, []);
 
@@ -205,7 +218,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   }, [cancelSpeech, content.demo.cancelledReply, content.demo.emergencyCancelled, speak]);
 
   const processUtterance = useCallback(
-    async (text: string) => {
+    async (text: string, alternatives: string[] = [], confidence = 0) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       const current = stateRef.current;
@@ -214,12 +227,27 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       retryCountRef.current = 0;
       dispatch({ type: 'START_THINKING', transcript: trimmed });
 
+      // Check all alternatives for affirmative or negative response during confirmation/emergency
+      const candidateList = alternatives.length > 0 ? alternatives : [trimmed];
+      const altDecision = checkAlternativesYesNo(candidateList);
+
       if (current.phase === 'emergency') {
-        if (isExplicitYes(trimmed)) {
+        if (altDecision === 'yes' || isExplicitYes(trimmed)) {
           void confirmCurrentTask();
           return;
         }
-        if (isExplicitNo(trimmed)) {
+        if (altDecision === 'no' || isExplicitNo(trimmed)) {
+          void cancelCurrentTask();
+          return;
+        }
+      }
+
+      if (current.phase === 'confirmation') {
+        if (altDecision === 'yes' || isExplicitYes(trimmed)) {
+          void confirmCurrentTask();
+          return;
+        }
+        if (altDecision === 'no' || isExplicitNo(trimmed)) {
           void cancelCurrentTask();
           return;
         }
@@ -233,6 +261,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         current.phase === 'confirmation',
         pendingActionIdRef.current
       );
+
+      setLastAnswerPath(result.task ? 'Server Understand Pipeline' : 'Local NLU Fallback');
 
       if (result.pendingActionId) {
         pendingActionIdRef.current = result.pendingActionId;
@@ -341,11 +371,30 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   );
 
   const handleSilence = useCallback(() => {
-    if (stateRef.current.silenceAsked) return;
+    const current = stateRef.current;
+    if (current.phase === 'confirmation') {
+      if (current.silenceAsked) {
+        // Second silence during confirmation: cancel safely with no action per rule B7
+        void cancelCurrentTask();
+        return;
+      }
+      // Re-ask once
+      const reask =
+        language === 'bn'
+          ? 'Eta ki thik ache? Haan bolun ba cancel korun.'
+          : language === 'hi'
+            ? 'Kya yeh sahi hai? Haan bolein ya cancel karein.'
+            : 'Is this right? Say yes or cancel.';
+      dispatch({ type: 'RECORD_SILENCE', replyText: reask });
+      speak(reask, language);
+      return;
+    }
+
+    if (current.silenceAsked) return;
     const msg = content.demo.silencePrompt;
     dispatch({ type: 'RECORD_SILENCE', replyText: msg });
     speak(msg, language);
-  }, [content.demo.silencePrompt, language, speak]);
+  }, [cancelCurrentTask, content.demo.silencePrompt, language, speak]);
 
   const handlePermissionDenied = useCallback(() => {
     dispatch({
@@ -354,15 +403,29 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     });
   }, [content.demo.micDeniedTapPrompt]);
 
-  const { isListening, permission, startListening, stopListening, isSupported } =
-    useSpeechRecognition({
-      language,
-      onTranscript: processUtterance,
-      onInterim: (text) => dispatch({ type: 'SET_INTERIM', text }),
-      onLowConfidence: handleLowConfidence,
-      onSilence: handleSilence,
-      onPermissionDenied: handlePermissionDenied,
-    });
+  const {
+    isListening,
+    permission,
+    startListening,
+    stopListening,
+    isSupported,
+    engine,
+    alternatives,
+    confidence,
+    lastError,
+  } = useSpeechRecognition({
+    language,
+    isSpeaking,
+    onTranscript: processUtterance,
+    onInterim: (text) => dispatch({ type: 'SET_INTERIM', text }),
+    onLowConfidence: handleLowConfidence,
+    onSilence: handleSilence,
+    onPermissionDenied: handlePermissionDenied,
+    onEngineSwitch: () => {
+      setEngineNotice('Switching to backup voice');
+      setTimeout(() => setEngineNotice(null), 4000);
+    },
+  });
   startListeningRef.current = startListening;
 
   const toggleMic = useCallback(() => {
@@ -476,6 +539,13 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         isSpeaking,
         micPermission: permission,
         isSpeechSupported: isSupported,
+        engine,
+        engineNotice,
+        alternatives,
+        confidence,
+        lastError,
+        lastAnswerPath,
+        getVoiceInventory,
         toggleMic,
         submitUtterance: processUtterance,
         triggerTaskFromTap,

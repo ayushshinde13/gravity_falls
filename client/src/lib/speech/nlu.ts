@@ -4,10 +4,10 @@ import {
   DEMO_ESSENTIALS,
   KOLKATA_DESTINATIONS,
   WAKE_WORDS,
-} from '@/lib/constants';
+} from '../constants';
 import { detectMixedLanguage } from './languages';
 import { fuzzyMatchContact, fuzzyMatchEssentials } from './nameMatch';
-import { isExplicitNo, isExplicitYes } from './yesNo';
+import { isExplicitNo, isExplicitYes, normalizeSpeechText } from './yesNo';
 import type {
   AppLanguage,
   BillDetails,
@@ -109,93 +109,59 @@ function detectMedicine(text: string): string | undefined {
 }
 
 function detectIntent(text: string): TaskId | 'unknown' {
-  const lower = text.toLowerCase();
+  const norm = normalizeSpeechText(text);
+  const tokens = norm.split(' ').filter(Boolean);
+  const tokenSet = new Set(tokens);
 
-  if (
-    lower.includes('sos') ||
-    lower.includes('emergency') ||
-    lower.includes('help me') ||
-    lower.includes('bachao') ||
-    lower.includes('বাঁচাও') ||
-    lower.includes('জরুরি') ||
-    lower.includes('बचाओ') ||
-    lower.includes('इमरजेंसी') ||
-    lower.includes('alert')
-  ) {
+  // 1. SOS / Emergency (Highest Priority)
+  // Keywords: help, bachao, sos, emergency, alert, বাঁচাও, জরুরি, সাহায্য, বিপদ, बचाओ, मदद, इमरजेंसी
+  const sosTokens = ['sos', 'emergency', 'bachao', 'help', 'alert', 'বাঁচাও', 'জরুরি', 'সাহায্য', 'বিপদ', 'बचाओ', 'मदद', 'इमरजेंसी', 'आपातकाल'];
+  if (sosTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'send_sos';
   }
 
-  if (
-    lower.includes('cab') ||
-    lower.includes('taxi') ||
-    lower.includes('auto') ||
-    lower.includes('ride') ||
-    lower.includes('jabo') ||
-    lower.includes('jaana') ||
-    lower.includes('station') ||
-    lower.includes('airport') ||
-    lower.includes('ক্যাব') ||
-    lower.includes('ট্যাক্সি') ||
-    lower.includes('যাব') ||
-    lower.includes('कैब') ||
-    lower.includes('टैक्सी')
-  ) {
-    return 'book_cab';
-  }
-
-  if (
-    lower.includes('cesc') ||
-    lower.includes('bill') ||
-    lower.includes('electric') ||
-    lower.includes('electricity') ||
-    lower.includes('bijli') ||
-    lower.includes('বিল') ||
-    lower.includes('बिल') ||
-    lower.includes('बिजली')
-  ) {
+  // 2. Pay Bill
+  // Keywords: bill, bijli, light, cesc, electric, electricity, বিল, বিদ্যুৎ, কারেন্ট, লাইট, बिजली, लाइट
+  const billTokens = ['bill', 'bijli', 'light', 'cesc', 'electric', 'electricity', 'বিল', 'বিদ্যুৎ', 'কারেন্ট', 'লাইট', 'बिजली'];
+  if (billTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'pay_bill';
   }
 
-  if (
-    lower.includes('call') ||
-    lower.includes('phone') ||
-    lower.includes('ring') ||
-    lower.includes('kake') ||
-    lower.includes('ফোন') ||
-    lower.includes('কল') ||
-    lower.includes('फोन') ||
-    lower.includes('कॉल')
-  ) {
+  // 3. Book Cab
+  // Keywords: cab, taxi, station, hospital, auto, ride, jabo, jaana, airport, ক্যাব, ট্যাক্সি, স্টেশন, হাসপাতাল, যাব, कैब, टैक्सी, स्टेशन, अस्पताल, जाना
+  const cabTokens = ['cab', 'taxi', 'station', 'hospital', 'auto', 'ride', 'jabo', 'jaana', 'airport', 'dumdum', 'ক্যাব', 'ট্যাক্সি', 'স্টেশন', 'হাসপাতাল', 'যাব', 'হাওড়া', 'শিয়ালদহ', 'গাড়ি', 'মার্কেট', 'কালীঘাট', 'कैब', 'टैक्सी', 'स्टेशन', 'अस्पताल', 'जाना', 'हावड़ा'];
+  if (cabTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
+    return 'book_cab';
+  }
+
+  // 4. Call Contact
+  // Keywords: call, phone, ring, kake, ফোন, কল, ডাকো, फोन, कॉल, बात
+  const callTokens = ['call', 'phone', 'ring', 'kake', 'ফোন', 'কল', 'ডাকো', 'फोन', 'कॉल'];
+  if (callTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'call_contact';
   }
 
-  if (
-    lower.includes('remind') ||
-    lower.includes('reminder') ||
-    lower.includes('alarm') ||
-    lower.includes('রিমাইন্ডার') ||
-    lower.includes('মনে') ||
-    lower.includes('रिमाइंडर') ||
-    lower.includes('याद')
-  ) {
+  // 5. Medicine Reminder vs Order
+  // Keywords: reminder, remind, alarm, medicine, dawai, oshudh, মনে, রিমাইন্ডার, ওষুধ, ঔষধ, याद, रिमाइंडर, दवाई
+  const reminderExplicit = ['remind', 'reminder', 'alarm', 'রিমাইন্ডার', 'মনে', 'রিमाइंडर', 'याद'];
+  if (reminderExplicit.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'set_reminder';
   }
 
-  if (
-    lower.includes('order') ||
-    lower.includes('reorder') ||
-    lower.includes('essential') ||
-    lower.includes('grocer') ||
-    lower.includes('অর্ডার') ||
-    lower.includes('ऑर्डर') ||
-    lower.includes('মँगवा') ||
-    lower.includes('dawai') ||
-    lower.includes('oshudh') ||
-    lower.includes('medicine')
-  ) {
-    if (lower.includes('time') || lower.includes('baje') || lower.includes('pm') || lower.includes('am')) {
-      return 'set_reminder';
-    }
+  // If medicine/dawai/oshudh is spoken with time or baje or morning/night -> reminder
+  const medWords = ['medicine', 'dawai', 'oshudh', 'tablet', 'metformin', 'insulin', 'ওষুধ', 'ঔষধ', 'দবাই', 'दवाई', 'दवा'];
+  const hasMed = medWords.some((w) => tokenSet.has(w) || norm.includes(w));
+  const timeWords = ['time', 'baje', 'ta', 'pm', 'am', 'shokal', 'raat', 'সন্ধ্যা', 'রাত', 'সকাল', 'বাজে', 'টা', 'सुबह', 'रात', 'बजे'];
+  const hasTime = timeWords.some((w) => tokenSet.has(w) || norm.includes(w));
+
+  if (hasMed && hasTime) {
+    return 'set_reminder';
+  }
+
+  // 6. Order items / Essentials
+  // Keywords: order, reorder, essential, grocery, medicine, dawai, oshudh, pack, milk, bread, chai, অর্ডার, কেনা, আনাও, অর্ডার, खरीद, मंगवा
+  const orderTokens = ['order', 'reorder', 'essential', 'grocer', 'grocery', 'dudh', 'cha', 'chai', 'milk', 'bread', 'অর্ডার', 'কেনা', 'আনাও', 'দুধ', 'রুটি', 'চা', 'ऑर्डर', 'मंगवा', 'खरीद', 'चाय'];
+  if (orderTokens.some((w) => tokenSet.has(w) || norm.includes(w)) || hasMed) {
     return 'order_items';
   }
 
