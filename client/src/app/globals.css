@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FBF6EC;
+    color: #1A1A17;
+    font-size: 18px;
+  }
+
+  body {
+    background-color: #FBF6EC;
+    color: #1A1A17;
+    font-size: 18px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-noto-serif), var(--font-noto-bengali), var(--font-noto-devanagari), Georgia, serif;
+    color: #1A1A17;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    min-height: 48px;
+  }
+
+  :focus-visible {
+    outline: 3px solid #1A1A17;
+    outline-offset: 3px;
+  }
+}
+
+/* Custom utility for horizontal showcase scrollbar hiding while remaining keyboard/touch scrollable */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,688 @@
+import {
+  DEMO_CESC_BILL,
+  DEMO_CONTACTS,
+  DEMO_ESSENTIALS,
+  KOLKATA_DESTINATIONS,
+  WAKE_WORDS,
+} from '@/lib/constants';
+import { detectMixedLanguage } from './languages';
+import { fuzzyMatchContact, fuzzyMatchEssentials } from './nameMatch';
+import { isExplicitNo, isExplicitYes } from './yesNo';
+import type {
+  AppLanguage,
+  BillDetails,
+  CabDetails,
+  CallDetails,
+  OrderDetails,
+  ReminderDetails,
+  TaskDetails,
+  TaskId,
+} from '@/types/intent';
+
+export interface NluResult {
+  language: AppLanguage;
+  task: TaskId | 'unknown';
+  details: TaskDetails | null;
+  missingField: string | null;
+  replyText: string;
+  needsConfirmation: boolean;
+  triggerEmergency?: boolean;
+}
+
+export function containsWakeWord(text: string): boolean {
+  const lower = text.toLowerCase();
+  return WAKE_WORDS.some((w) => lower.includes(w));
+}
+
+export function stripWakeWord(text: string): string {
+  let cleaned = text;
+  for (const word of WAKE_WORDS) {
+    cleaned = cleaned.replace(new RegExp(word, 'gi'), '');
+  }
+  return cleaned.trim();
+}
+
+function detectDestination(text: string): { name: string; baseFare: number } | null {
+  const lower = text.toLowerCase();
+  for (const dest of KOLKATA_DESTINATIONS) {
+    if (dest.aliases.some((a) => lower.includes(a.toLowerCase()))) {
+      return { name: dest.name, baseFare: dest.baseFare };
+    }
+  }
+  return null;
+}
+
+function detectAcPreference(text: string): boolean | undefined {
+  const lower = text.toLowerCase();
+  if (
+    lower.includes('non-ac') ||
+    lower.includes('non ac') ||
+    lower.includes('without ac') ||
+    lower.includes('ac lagbe na') ||
+    lower.includes('ac nai') ||
+    lower.includes('ac nahi') ||
+    lower.includes('এসি লাগবে না') ||
+    lower.includes('নন-এসি') ||
+    lower.includes('নন এসি') ||
+    lower.includes('एसी नहीं') ||
+    lower.includes('नॉन एसी') ||
+    lower.includes('नॉन-एसी')
+  ) {
+    return false;
+  }
+  if (/\bac\b/i.test(lower) || lower.includes('এসি') || lower.includes('एसी')) {
+    return true;
+  }
+  return undefined;
+}
+
+function detectTime(text: string): string | undefined {
+  const match = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|ta|baje|টা|বাজে|बजे))/i);
+  if (match) return match[1].trim();
+  const lower = text.toLowerCase();
+  if (lower.includes('morning') || lower.includes('shokal') || lower.includes('সকাল') || lower.includes('सुबह')) {
+    return '8:00 AM';
+  }
+  if (lower.includes('night') || lower.includes('raat') || lower.includes('রাত') || lower.includes('रात')) {
+    return '9:00 PM';
+  }
+  if (lower.includes('evening') || lower.includes('sandhya') || lower.includes('shaam') || lower.includes('সন্ধ্যা') || lower.includes('शाम')) {
+    return '6:00 PM';
+  }
+  return undefined;
+}
+
+function detectMedicine(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  const known = [
+    { match: ['metformin', 'মেটফরমিন', 'मेटफॉर्मिन'], label: 'Metformin' },
+    { match: ['amlodipine', 'bp', 'pressure', 'প্রেসার', 'बीपी'], label: 'BP Tablet' },
+    { match: ['sugar', 'diabetes', 'insulin', 'সুগার', 'ইনসুলিন', 'शुगर'], label: 'Sugar Medicine' },
+    { match: ['vitamin', 'ভিটামিন', 'विटामिन'], label: 'Vitamin D' },
+  ];
+  for (const med of known) {
+    if (med.match.some((m) => lower.includes(m))) {
+      return med.label;
+    }
+  }
+  return undefined;
+}
+
+function detectIntent(text: string): TaskId | 'unknown' {
+  const lower = text.toLowerCase();
+
+  if (
+    lower.includes('sos') ||
+    lower.includes('emergency') ||
+    lower.includes('help me') ||
+    lower.includes('bachao') ||
+    lower.includes('বাঁচাও') ||
+    lower.includes('জরুরি') ||
+    lower.includes('बचाओ') ||
+    lower.includes('इमरजेंसी') ||
+    lower.includes('alert')
+  ) {
+    return 'send_sos';
+  }
+
+  if (
+    lower.includes('cab') ||
+    lower.includes('taxi') ||
+    lower.includes('auto') ||
+    lower.includes('ride') ||
+    lower.includes('jabo') ||
+    lower.includes('jaana') ||
+    lower.includes('station') ||
+    lower.includes('airport') ||
+    lower.includes('ক্যাব') ||
+    lower.includes('ট্যাক্সি') ||
+    lower.includes('যাব') ||
+    lower.includes('कैब') ||
+    lower.includes('टैक्सी')
+  ) {
+    return 'book_cab';
+  }
+
+  if (
+    lower.includes('cesc') ||
+    lower.includes('bill') ||
+    lower.includes('electric') ||
+    lower.includes('electricity') ||
+    lower.includes('bijli') ||
+    lower.includes('বিল') ||
+    lower.includes('बिल') ||
+    lower.includes('बिजली')
+  ) {
+    return 'pay_bill';
+  }
+
+  if (
+    lower.includes('call') ||
+    lower.includes('phone') ||
+    lower.includes('ring') ||
+    lower.includes('kake') ||
+    lower.includes('ফোন') ||
+    lower.includes('কল') ||
+    lower.includes('फोन') ||
+    lower.includes('कॉल')
+  ) {
+    return 'call_contact';
+  }
+
+  if (
+    lower.includes('remind') ||
+    lower.includes('reminder') ||
+    lower.includes('alarm') ||
+    lower.includes('রিমাইন্ডার') ||
+    lower.includes('মনে') ||
+    lower.includes('रिमाइंडर') ||
+    lower.includes('याद')
+  ) {
+    return 'set_reminder';
+  }
+
+  if (
+    lower.includes('order') ||
+    lower.includes('reorder') ||
+    lower.includes('essential') ||
+    lower.includes('grocer') ||
+    lower.includes('অর্ডার') ||
+    lower.includes('ऑर्डर') ||
+    lower.includes('মँगवा') ||
+    lower.includes('dawai') ||
+    lower.includes('oshudh') ||
+    lower.includes('medicine')
+  ) {
+    if (lower.includes('time') || lower.includes('baje') || lower.includes('pm') || lower.includes('am')) {
+      return 'set_reminder';
+    }
+    return 'order_items';
+  }
+
+  return 'unknown';
+}
+
+export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): string {
+  switch (details.task) {
+    case 'book_cab': {
+      const pickup = details.data.pickup ?? 'Home';
+      const drop = details.data.drop ?? 'Station';
+      const isAc = Boolean(details.data.ac);
+      const fare = details.data.fareEstimate ?? 180;
+      if (lang === 'bn') {
+        return `${pickup === 'Home' ? 'Bari' : pickup} theke ${drop}, ${
+          isAc ? 'AC cab' : 'non-AC cab'
+        }, bhara proy ₹${fare}. Ami ki book kore debo?`;
+      }
+      if (lang === 'hi') {
+        return `${pickup === 'Home' ? 'Ghar' : pickup} se ${drop}, ${
+          isAc ? 'AC cab' : 'non-AC cab'
+        }, kiraya lagbhag ₹${fare}. Kya main book kar doon?`;
+      }
+      return `${pickup} to ${drop}, ${isAc ? 'AC cab' : 'non-AC cab'}, fare about ₹${fare}. Is this right? Should I confirm?`;
+    }
+    case 'pay_bill': {
+      const amount = details.data.amount ?? DEMO_CESC_BILL.amount;
+      const cid = details.data.consumerId ?? DEMO_CESC_BILL.consumerId;
+      if (lang === 'bn') {
+        return `CESC electric bill, Consumer ID ${cid}, poriman ₹${amount}. Eta thik ache? Ami ki pay kore debo?`;
+      }
+      if (lang === 'hi') {
+        return `CESC bijli bill, Consumer ID ${cid}, rashi ₹${amount}. Kya yeh sahi hai? Kya main pay kar doon?`;
+      }
+      return `CESC electricity bill, Consumer ID ${cid}, amount ₹${amount}. Is this right? Should I pay now?`;
+    }
+    case 'call_contact': {
+      const name = details.data.contactName ?? 'Riya';
+      const rel = details.data.relation ?? 'Family';
+      if (lang === 'bn') {
+        return `${name} (${rel})-ke phone korbo. Eta thik ache? Ami ki call korbo?`;
+      }
+      if (lang === 'hi') {
+        return `${name} (${rel}) ko phone laga raha hoon. Kya yeh sahi hai? Kya main call karoon?`;
+      }
+      return `Calling ${name} (${rel}). Is this right? Should I place the call?`;
+    }
+    case 'set_reminder': {
+      const med = details.data.medicine ?? 'Medicine';
+      const time = details.data.time ?? '8:00 PM';
+      if (lang === 'bn') {
+        return `${med} khawar reminder ${time}-e set korbo. Eta thik ache?`;
+      }
+      if (lang === 'hi') {
+        return `${med} dawai ka reminder ${time} par set karoon. Kya yeh sahi hai?`;
+      }
+      return `Set a reminder for ${med} at ${time}. Is this right?`;
+    }
+    case 'order_items': {
+      const items = details.data.items?.join(', ') ?? DEMO_ESSENTIALS[0].label;
+      const total = details.data.totalEstimate ?? DEMO_ESSENTIALS[0].price;
+      if (lang === 'bn') {
+        return `${items}, mot proy ₹${total}. Ami ki order kore debo?`;
+      }
+      if (lang === 'hi') {
+        return `${items}, kul lagbhag ₹${total}. Kya main order kar doon?`;
+      }
+      return `Reorder ${items}, total about ₹${total}. Is this right?`;
+    }
+    case 'send_sos': {
+      if (lang === 'bn') return 'Joruri SOS alert pathano hochhe.';
+      if (lang === 'hi') return 'Emergency SOS alert bheja ja raha hai.';
+      return 'Starting Emergency SOS alert.';
+    }
+  }
+}
+
+function askQuestion(task: TaskId, missingField: string, lang: AppLanguage): string {
+  const map: Record<string, Record<AppLanguage, string>> = {
+    drop: {
+      bn: 'Apni kothay jaben?',
+      hi: 'Aapko kahan jaana hai?',
+      en: 'Where would you like to go?',
+    },
+    ac: {
+      bn: 'AC cab neben na non-AC cab?',
+      hi: 'AC cab chahiye ya non-AC cab?',
+      en: 'Would you like an AC cab or a Non-AC cab?',
+    },
+    contactName: {
+      bn: 'Poribarer kake phone korbo?',
+      hi: 'Parivar mein kise phone lagaaun?',
+      en: 'Who would you like me to call?',
+    },
+    medicine: {
+      bn: 'Kon oshudher kotha mone koriye debo?',
+      hi: 'Kis dawai ka reminder lagaaun?',
+      en: 'Which medicine should I remind you about?',
+    },
+    time: {
+      bn: 'Kotar somoy reminder debo?',
+      hi: 'Kitne baje ka reminder set karoon?',
+      en: 'At what time should I set the reminder?',
+    },
+    items: {
+      bn: 'Saved talika theke kon jinish abar order korbo?',
+      hi: 'Saved list se kaun-sa saman phir se order karoon?',
+      en: 'Which saved essentials would you like to reorder?',
+    },
+  };
+  return map[missingField]?.[lang] ?? map[missingField]?.en ?? 'Please share one more detail.';
+}
+
+export function evaluateUtterance(
+  rawText: string,
+  fallbackLang: AppLanguage,
+  existingTask: TaskDetails | null,
+  existingMissingField: string | null,
+  inConfirmationPhase: boolean
+): NluResult {
+  const cleaned = stripWakeWord(rawText);
+  const lang = detectMixedLanguage(cleaned || rawText, fallbackLang);
+
+  // Handle mid-confirmation corrections without cancelling
+  if (inConfirmationPhase && existingTask) {
+    if (isExplicitYes(cleaned)) {
+      return {
+        language: lang,
+        task: existingTask.task,
+        details: existingTask,
+        missingField: null,
+        replyText: lang === 'bn' ? 'Hoye geche!' : lang === 'hi' ? 'Ho gaya!' : 'Done!',
+        needsConfirmation: false,
+      };
+    }
+
+    // Check if user is correcting a detail instead of plain "Cancel" / "Na"
+    const updated = applyCorrection(existingTask, cleaned);
+    if (updated) {
+      return {
+        language: lang,
+        task: updated.task,
+        details: updated,
+        missingField: null,
+        replyText: formatReadbackReply(updated, lang),
+        needsConfirmation: true,
+      };
+    }
+
+    if (isExplicitNo(cleaned)) {
+      return {
+        language: lang,
+        task: existingTask.task,
+        details: null,
+        missingField: null,
+        replyText:
+          lang === 'bn'
+            ? 'Thik ache, cancel kora holo.'
+            : lang === 'hi'
+              ? 'Theek hai, radd kar diya gaya.'
+              : 'Okay, cancelled.',
+        needsConfirmation: false,
+      };
+    }
+  }
+
+  // Handle clarifying answer to one missing question
+  if (existingTask && existingMissingField) {
+    const filled = fillMissingField(existingTask, existingMissingField, cleaned);
+    return finalizeTaskState(filled, lang);
+  }
+
+  // Fresh utterance
+  const intent = detectIntent(cleaned);
+
+  if (intent === 'send_sos') {
+    const sosDetails: TaskDetails = {
+      task: 'send_sos',
+      data: {
+        locationLabel: 'Gariahat, Kolkata',
+        contactsNotified: DEMO_CONTACTS.filter((c) => c.isEmergency).map((c) => c.name),
+      },
+    };
+    return {
+      language: lang,
+      task: 'send_sos',
+      details: sosDetails,
+      missingField: null,
+      replyText: formatReadbackReply(sosDetails, lang),
+      needsConfirmation: false,
+      triggerEmergency: true,
+    };
+  }
+
+  if (intent === 'book_cab') {
+    const dest = detectDestination(cleaned);
+    const ac = detectAcPreference(cleaned);
+    const cab: Partial<CabDetails> = {
+      pickup: 'Home',
+      drop: dest?.name,
+      ac,
+      fareEstimate: dest ? (ac ? dest.baseFare + 40 : dest.baseFare) : undefined,
+    };
+    return finalizeTaskState({ task: 'book_cab', data: cab }, lang);
+  }
+
+  if (intent === 'pay_bill') {
+    const bill: Partial<BillDetails> = { ...DEMO_CESC_BILL };
+    return finalizeTaskState({ task: 'pay_bill', data: bill }, lang);
+  }
+
+  if (intent === 'call_contact') {
+    const matched = fuzzyMatchContact(cleaned, DEMO_CONTACTS);
+    const callData: Partial<CallDetails> = matched
+      ? {
+          contactName: matched.name,
+          relation: matched.relation,
+          phoneMask: matched.phoneMask,
+        }
+      : {};
+    return finalizeTaskState({ task: 'call_contact', data: callData }, lang);
+  }
+
+  if (intent === 'set_reminder') {
+    const med = detectMedicine(cleaned);
+    const time = detectTime(cleaned);
+    const reminderData: Partial<ReminderDetails> = {
+      medicine: med,
+      time,
+    };
+    return finalizeTaskState({ task: 'set_reminder', data: reminderData }, lang);
+  }
+
+  if (intent === 'order_items') {
+    const matchedItems = fuzzyMatchEssentials(cleaned, DEMO_ESSENTIALS);
+    const orderData: Partial<OrderDetails> =
+      matchedItems.length > 0
+        ? {
+            items: matchedItems.map((i) => i.label),
+            totalEstimate: matchedItems.reduce((sum, i) => sum + i.price, 0),
+          }
+        : {};
+    return finalizeTaskState({ task: 'order_items', data: orderData }, lang);
+  }
+
+  return {
+    language: lang,
+    task: 'unknown',
+    details: null,
+    missingField: null,
+    replyText:
+      lang === 'bn'
+        ? 'Ami cab book, CESC bill, poribar-ke call, oshudher reminder, product order ba SOS pathate pari. Niche theke ekta bachhun.'
+        : lang === 'hi'
+          ? 'Main cab book, CESC bill, call, dawai reminder, order ya SOS mein madad kar sakta hoon. Neeche se chunein.'
+          : 'I can help you book a cab, pay a CESC bill, call family, set a medicine reminder, reorder essentials, or send an SOS. Choose one below.',
+    needsConfirmation: false,
+  };
+}
+
+function applyCorrection(existing: TaskDetails, text: string): TaskDetails | null {
+  if (existing.task === 'book_cab') {
+    const dest = detectDestination(text);
+    const ac = detectAcPreference(text);
+    if (!dest && ac === undefined) return null;
+    const nextDrop = dest?.name ?? existing.data.drop ?? 'Station';
+    const nextAc = ac !== undefined ? ac : Boolean(existing.data.ac);
+    const base =
+      dest?.baseFare ??
+      KOLKATA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
+      180;
+    return {
+      task: 'book_cab',
+      data: {
+        ...existing.data,
+        drop: nextDrop,
+        ac: nextAc,
+        fareEstimate: nextAc ? base + 40 : base,
+      },
+    };
+  }
+  if (existing.task === 'call_contact') {
+    const matched = fuzzyMatchContact(text, DEMO_CONTACTS);
+    if (!matched) return null;
+    return {
+      task: 'call_contact',
+      data: {
+        contactName: matched.name,
+        relation: matched.relation,
+        phoneMask: matched.phoneMask,
+      },
+    };
+  }
+  if (existing.task === 'set_reminder') {
+    const med = detectMedicine(text);
+    const time = detectTime(text);
+    if (!med && !time) return null;
+    return {
+      task: 'set_reminder',
+      data: {
+        medicine: med ?? existing.data.medicine,
+        time: time ?? existing.data.time,
+      },
+    };
+  }
+  if (existing.task === 'order_items') {
+    const items = fuzzyMatchEssentials(text, DEMO_ESSENTIALS);
+    if (items.length === 0) return null;
+    return {
+      task: 'order_items',
+      data: {
+        items: items.map((i) => i.label),
+        totalEstimate: items.reduce((s, i) => s + i.price, 0),
+      },
+    };
+  }
+  return null;
+}
+
+function fillMissingField(
+  existing: TaskDetails,
+  missingField: string,
+  answer: string
+): TaskDetails {
+  if (existing.task === 'book_cab') {
+    if (missingField === 'drop') {
+      const dest = detectDestination(answer);
+      const dropName = dest?.name ?? (answer.trim() || 'Station');
+      const base = dest?.baseFare ?? 180;
+      const ac = existing.data.ac;
+      return {
+        task: 'book_cab',
+        data: {
+          ...existing.data,
+          drop: dropName,
+          fareEstimate: ac ? base + 40 : base,
+        },
+      };
+    }
+    if (missingField === 'ac') {
+      const acPref = detectAcPreference(answer);
+      const isAc = acPref !== undefined ? acPref : !answer.toLowerCase().includes('non');
+      const base = existing.data.fareEstimate ?? 180;
+      return {
+        task: 'book_cab',
+        data: {
+          ...existing.data,
+          ac: isAc,
+          fareEstimate: isAc ? base + 40 : base,
+        },
+      };
+    }
+  }
+  if (existing.task === 'call_contact' && missingField === 'contactName') {
+    const matched = fuzzyMatchContact(answer, DEMO_CONTACTS);
+    if (matched) {
+      return {
+        task: 'call_contact',
+        data: {
+          contactName: matched.name,
+          relation: matched.relation,
+          phoneMask: matched.phoneMask,
+        },
+      };
+    }
+    return {
+      task: 'call_contact',
+      data: {
+        contactName: answer.trim() || 'Riya',
+        relation: 'Family',
+        phoneMask: '+91 98300 •••12',
+      },
+    };
+  }
+  if (existing.task === 'set_reminder') {
+    if (missingField === 'medicine') {
+      const med = detectMedicine(answer) ?? (answer.trim() || 'BP Tablet');
+      return {
+        task: 'set_reminder',
+        data: { ...existing.data, medicine: med },
+      };
+    }
+    if (missingField === 'time') {
+      const t = detectTime(answer) ?? (answer.trim() || '8:00 PM');
+      return {
+        task: 'set_reminder',
+        data: { ...existing.data, time: t },
+      };
+    }
+  }
+  if (existing.task === 'order_items' && missingField === 'items') {
+    const matched = fuzzyMatchEssentials(answer, DEMO_ESSENTIALS);
+    if (matched.length > 0) {
+      return {
+        task: 'order_items',
+        data: {
+          items: matched.map((i) => i.label),
+          totalEstimate: matched.reduce((s, i) => s + i.price, 0),
+        },
+      };
+    }
+    return {
+      task: 'order_items',
+      data: {
+        items: [DEMO_ESSENTIALS[0].label],
+        totalEstimate: DEMO_ESSENTIALS[0].price,
+      },
+    };
+  }
+  return existing;
+}
+
+function finalizeTaskState(details: TaskDetails, lang: AppLanguage): NluResult {
+  if (details.task === 'book_cab') {
+    if (!details.data.drop) {
+      return {
+        language: lang,
+        task: 'book_cab',
+        details,
+        missingField: 'drop',
+        replyText: askQuestion('book_cab', 'drop', lang),
+        needsConfirmation: false,
+      };
+    }
+    if (details.data.ac === undefined) {
+      return {
+        language: lang,
+        task: 'book_cab',
+        details,
+        missingField: 'ac',
+        replyText: askQuestion('book_cab', 'ac', lang),
+        needsConfirmation: false,
+      };
+    }
+  }
+
+  if (details.task === 'call_contact' && !details.data.contactName) {
+    return {
+      language: lang,
+      task: 'call_contact',
+      details,
+      missingField: 'contactName',
+      replyText: askQuestion('call_contact', 'contactName', lang),
+      needsConfirmation: false,
+    };
+  }
+
+  if (details.task === 'set_reminder') {
+    if (!details.data.medicine) {
+      return {
+        language: lang,
+        task: 'set_reminder',
+        details,
+        missingField: 'medicine',
+        replyText: askQuestion('set_reminder', 'medicine', lang),
+        needsConfirmation: false,
+      };
+    }
+    if (!details.data.time) {
+      return {
+        language: lang,
+        task: 'set_reminder',
+        details,
+        missingField: 'time',
+        replyText: askQuestion('set_reminder', 'time', lang),
+        needsConfirmation: false,
+      };
+    }
+  }
+
+  if (details.task === 'order_items' && (!details.data.items || details.data.items.length === 0)) {
+    return {
+      language: lang,
+      task: 'order_items',
+      details,
+      missingField: 'items',
+      replyText: askQuestion('order_items', 'items', lang),
+      needsConfirmation: false,
+    };
+  }
+
+  return {
+    language: lang,
+    task: details.task,
+    details,
+    missingField: null,
+    replyText: formatReadbackReply(details, lang),
+    needsConfirmation: true,
+  };
+}
