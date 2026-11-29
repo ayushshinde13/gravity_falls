@@ -36,7 +36,9 @@ import { getNextRetryLocale } from '@/lib/speech/retryStrategy';
 import { formatTimeNow, makeId } from '@/lib/utils';
 import {
   assistantReducer,
+  buildLowConfidenceReadback,
   initialAssistantState,
+  resolveLowConfidenceCandidateReply,
   resolveUnderstandDecision,
   type AssistantState,
 } from './assistantMachine';
@@ -157,6 +159,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   stateRef.current = state;
 
   const bestCandidateRef = useRef<{ text: string; confidence: number } | null>(null);
+  const pendingLowConfidenceCandidateRef = useRef<string | null>(null);
   const retryCountRef = useRef(0);
   const pendingRefs = useRef(createPendingActionRefs());
   const localProfileModifiedRef = useRef(false);
@@ -346,6 +349,26 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       bestCandidateRef.current = null;
       retryCountRef.current = 0;
 
+      const lowConfResolution = resolveLowConfidenceCandidateReply(
+        pendingLowConfidenceCandidateRef.current,
+        trimmed
+      );
+      if (lowConfResolution.kind !== 'none') {
+        pendingLowConfidenceCandidateRef.current = null;
+        if (lowConfResolution.kind === 'accept') {
+          await processUtterance(lowConfResolution.transcript, []);
+          return;
+        }
+        if (lowConfResolution.kind === 'reject') {
+          dispatch({
+            type: 'SHOW_FALLBACK',
+            replyText: content.demo.repeatPrompt,
+          });
+          speak(content.demo.repeatPrompt, language);
+          return;
+        }
+      }
+
       // Fast-path explicit Yes or pure No during confirmation/emergency
       // BEFORE invalidating actionEpoch or clearing pendingCreatePromise.
       const fastPath = getConfirmationFastPath(current.phase, trimmed, alternatives);
@@ -502,6 +525,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       cancelCurrentTask,
       confirmCurrentTask,
       contacts,
+      content.demo.repeatPrompt,
       essentials,
       language,
       speak,
@@ -515,32 +539,41 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
   const handleLowConfidence = useCallback(
     (candidateText?: string, confidence = 0) => {
-      if (candidateText && confidence > (bestCandidateRef.current?.confidence ?? 0)) {
-        bestCandidateRef.current = { text: candidateText, confidence };
+      const cleanCandidate = candidateText?.trim() ?? '';
+      const hasUsableCandidate =
+        cleanCandidate.length > 1 && cleanCandidate !== '...' && cleanCandidate !== '???';
+
+      if (hasUsableCandidate && confidence >= (bestCandidateRef.current?.confidence ?? 0)) {
+        bestCandidateRef.current = { text: cleanCandidate, confidence };
       }
 
       const nextFailures = stateRef.current.failureCount + 1;
       const showFallback = nextFailures >= MAX_VOICE_FAILURES;
       retryCountRef.current += 1;
+      const nextLocale = getNextRetryLocale(language, retryCountRef.current);
 
-      if (showFallback && bestCandidateRef.current?.text) {
-        const candidate = bestCandidateRef.current.text;
-        const readbackPrompt =
-          language === 'bn'
-            ? `Apni ki bolechhen "${candidate}"? Haan ba Na bolun.`
-            : language === 'hi'
-              ? `Kya aapne kaha "${candidate}"? Haan ya Na bolein.`
-              : `Did you mean "${candidate}"? Say yes or no.`;
+      const candidateToReadBack = hasUsableCandidate
+        ? cleanCandidate
+        : bestCandidateRef.current?.text;
+
+      if (candidateToReadBack) {
+        pendingLowConfidenceCandidateRef.current = candidateToReadBack;
+        const readbackPrompt = buildLowConfidenceReadback(candidateToReadBack, language);
 
         dispatch({
           type: 'RECORD_FAILURE',
           replyText: readbackPrompt,
-          showFallback: true,
+          showFallback,
         });
-        speak(readbackPrompt, language);
+        speak(readbackPrompt, language, () => {
+          if (!showFallback) {
+            startListeningRef.current?.(nextLocale);
+          }
+        });
         return;
       }
 
+      pendingLowConfidenceCandidateRef.current = null;
       const reply =
         language === 'bn'
           ? 'Ektu aste bolben? Abar bolun.'
@@ -554,7 +587,6 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         showFallback,
       });
 
-      const nextLocale = getNextRetryLocale(language, retryCountRef.current);
       speak(reply, language, () => {
         if (!showFallback) {
           startListeningRef.current?.(nextLocale);
@@ -670,6 +702,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
   const triggerTaskFromTap = useCallback(
     (taskId: TaskId) => {
+      pendingLowConfidenceCandidateRef.current = null;
       setEngineNotice(null);
       cancelSpeech();
       if (taskId === 'send_sos') {
@@ -760,6 +793,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetToHome = useCallback(() => {
+    pendingLowConfidenceCandidateRef.current = null;
+    bestCandidateRef.current = null;
     setEngineNotice(null);
     resetPendingActionRefs(pendingRefs.current);
     cancelSpeech();

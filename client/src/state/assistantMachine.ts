@@ -1,5 +1,36 @@
+import { isExplicitNo, isExplicitYes, isPureExplicitNo } from '../lib/speech/yesNo';
 import type { UnderstandResponse } from '../types/api';
 import type { AppLanguage, AssistantPhase, HistoryItem, TaskDetails } from '../types/intent';
+
+export type LowConfidenceResolution =
+  | { kind: 'none' }
+  | { kind: 'accept'; transcript: string }
+  | { kind: 'reject' }
+  | { kind: 'override' };
+
+export function buildLowConfidenceReadback(candidate: string, lang: AppLanguage): string {
+  if (lang === 'bn') {
+    return `Apni ki bolechhen "${candidate}"? Haan ba Na bolun.`;
+  }
+  if (lang === 'hi') {
+    return `Kya aapne kaha "${candidate}"? Haan ya Na bolein.`;
+  }
+  return `Did you mean "${candidate}"? Say yes or no.`;
+}
+
+export function resolveLowConfidenceCandidateReply(
+  candidate: string | null,
+  utterance: string
+): LowConfidenceResolution {
+  if (!candidate) return { kind: 'none' };
+  if (isExplicitYes(utterance) && !isExplicitNo(utterance)) {
+    return { kind: 'accept', transcript: candidate };
+  }
+  if (isPureExplicitNo(utterance)) {
+    return { kind: 'reject' };
+  }
+  return { kind: 'override' };
+}
 
 export type UnderstandDecision =
   | { action: 'emergency'; language: AppLanguage }

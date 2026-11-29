@@ -2,10 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assistantReducer,
+  buildLowConfidenceReadback,
   initialAssistantState,
+  resolveLowConfidenceCandidateReply,
   resolveUnderstandDecision,
   type AssistantAction,
 } from '../src/state/assistantMachine';
+import { getNextRetryLocale } from '../src/lib/speech/retryStrategy';
 import {
   cancelPendingTaskFlow,
   confirmPendingTaskFlow,
@@ -479,5 +482,28 @@ describe('PendingAction Coordinator Race-Condition & Error Invariants', () => {
     const fallbackAction = dispatched.find((a) => a.type === 'SHOW_FALLBACK');
     assert.ok(fallbackAction && fallbackAction.type === 'SHOW_FALLBACK');
     assert.equal(fallbackAction.replyText, 'Invalid action payload');
+  });
+
+  it('low-confidence readback asks yes/no, never executes directly, and rotates bn-IN -> hi-IN -> en-IN', () => {
+    const prompt = buildLowConfidenceReadback('station jabo', 'bn');
+    assert.match(prompt, /station jabo/);
+    assert.match(prompt, /Haan ba Na/);
+
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'haan'), {
+      kind: 'accept',
+      transcript: 'station jabo',
+    });
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'na'), {
+      kind: 'reject',
+    });
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'pay CESC bill'), {
+      kind: 'override',
+    });
+    assert.deepEqual(resolveLowConfidenceCandidateReply(null, 'yes'), { kind: 'none' });
+
+    assert.equal(getNextRetryLocale('bn', 0), 'bn-IN');
+    assert.equal(getNextRetryLocale('bn', 1), 'hi-IN');
+    assert.equal(getNextRetryLocale('bn', 2), 'en-IN');
+    assert.equal(getNextRetryLocale('bn', 3), 'bn-IN');
   });
 });

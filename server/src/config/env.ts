@@ -11,6 +11,10 @@ const envSchema = z.object({
   LLM_MODEL: z.string().default('mock-model'),
   LLM_API_KEY: z.string().default('mock_key'),
   WISPR_API_KEY: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
+  DEEPGRAM_API_KEY: z.string().optional(),
+  MURF_API_KEY: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);
