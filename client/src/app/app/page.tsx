@@ -88,13 +88,6 @@ function VoiceDemoInner() {
             <span>{content.demo.backHome}</span>
           </Link>
           <StatusBadge phase={state.phase} />
-          {/* STT Engine Badge for Judges & Hackathon Visibility */}
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1F5D3A] bg-[#E8F5E9] px-3 py-1.5 text-[14px] font-bold text-[#1F5D3A]"
-          >
-            <span className="h-2.5 w-2.5 rounded-full bg-[#1F5D3A]" />
-            Voice: Wispr Flow
-          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -389,7 +382,7 @@ function VoiceDemoInner() {
             <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
               <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Active STT Engine</p>
               <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
-                Wispr Flow (WebSocket)
+                Deepgram Nova-3 (STT)
               </p>
             </div>
 

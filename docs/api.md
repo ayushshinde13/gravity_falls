@@ -140,3 +140,13 @@ Returns next medicine reminder (`nextReminder`) and unpaid CESC bill summary (`d
 | `/api/favourites/:id` | `DELETE` | Delete essential by ObjectId |
 | `/api/history` | `GET` | List completed/cancelled `ActionLog` entries |
 | `/api/history` | `DELETE` | Clear user `ActionLog` entries (`{ success, count, message }`) |
+
+---
+
+## 6. Voice STT & TTS Endpoints
+
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/api/voice/status` | `GET` | Reports configured speech providers (`deepgramConfigured`, `murfConfigured`, `sttProvider`, `ttsProvider`) without exposing keys |
+| `/api/voice/transcribe` | `POST` | Accepts raw `audio/wav` payload and proxies to Deepgram Nova-3 (`?language=bn-IN\|hi-IN\|en-IN\|multi`) |
+| `/api/voice/tts` | `POST` | Synthesizes speech via Murf AI (`/v1/speech/generate`) for `{ text, language, voiceRate }` |

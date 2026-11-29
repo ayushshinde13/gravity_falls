@@ -975,6 +975,33 @@ export function keywordFallback(
     return finalizeTaskState('order_items', orderSlots, lang, context);
   }
 
+  // Greeting / affirmative without an active task -> ask which service the user wants
+  if (
+    !context.multiTurn?.inConfirmationPhase &&
+    !context.multiTurn?.existingTask &&
+    (isExplicitYes(transcript) ||
+      /\b(hello|hi|hey|namaskar|namaste|nomoshkar|sahayak|service|services|help)\b/i.test(text) ||
+      text.includes('নমস্কার') ||
+      text.includes('नमस्ते') ||
+      text.includes('नमस्कार'))
+  ) {
+    const serviceMenuReply =
+      lang === 'bn'
+        ? 'Apni kon service chan? Bolun — cab book, CESC bijli bill dewa, poribar-ke phone, oshudher reminder, product order, na emergency alert?'
+        : lang === 'hi'
+          ? 'Aap kaunsi seva chahte hain? Batayein — cab book, CESC bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
+          : 'Which service would you like? You can ask me to book a cab, pay your CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.';
+
+    return {
+      language: lang,
+      task: 'unknown',
+      slots: {},
+      missingField: null,
+      replyText: serviceMenuReply,
+      needsConfirmation: false,
+    };
+  }
+
   // Unknown fallback
   const unknownReply =
     lang === 'bn'

@@ -1,4 +1,4 @@
-export type SpeechEngineName = 'wispr';
+export type SpeechEngineName = 'deepgram' | 'wispr';
 
 export type SpeechErrorType =
   | 'no-speech'

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   assistantReducer,
   buildLowConfidenceReadback,
+  getEffectivePhase,
   initialAssistantState,
   resolveLowConfidenceCandidateReply,
   resolveUnderstandDecision,
@@ -505,5 +506,30 @@ describe('PendingAction Coordinator Race-Condition & Error Invariants', () => {
     assert.equal(getNextRetryLocale('bn', 1), 'hi-IN');
     assert.equal(getNextRetryLocale('bn', 2), 'en-IN');
     assert.equal(getNextRetryLocale('bn', 3), 'bn-IN');
+  });
+
+  it('preserves confirmation/emergency/clarifying phase across START_LISTENING and START_THINKING so spoken "Yes." confirms', () => {
+    const cabDetails: TaskDetails = {
+      task: 'book_cab',
+      data: { pickup: 'Home', drop: 'Station', ac: false, fareEstimate: 180 },
+    };
+    const confirming = assistantReducer(initialAssistantState, {
+      type: 'SET_CONFIRMATION',
+      language: 'en',
+      details: cabDetails,
+      replyText: 'Book cab?',
+    });
+    const listening = assistantReducer(confirming, { type: 'START_LISTENING' });
+    assert.equal(listening.phase, 'listening');
+    assert.equal(getEffectivePhase(listening), 'confirmation');
+    assert.equal(getConfirmationFastPath(getEffectivePhase(listening), 'Yes.', []), 'confirm');
+
+    const thinking = assistantReducer(listening, { type: 'START_THINKING', transcript: 'Yes.' });
+    assert.equal(thinking.phase, 'thinking');
+    assert.equal(getEffectivePhase(thinking), 'confirmation');
+
+    const cancelledMic = assistantReducer(listening, { type: 'CANCEL_LISTENING' });
+    assert.equal(cancelledMic.phase, 'confirmation');
+    assert.deepEqual(cancelledMic.details, cabDetails);
   });
 });

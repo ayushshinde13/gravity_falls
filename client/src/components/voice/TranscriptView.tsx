@@ -31,8 +31,7 @@ export function TranscriptView({ userText, replyText, isSpeaking }: TranscriptVi
           <div className="flex items-center gap-2">
             <Volume2 className="h-5 w-5 shrink-0" aria-hidden="true" />
             <p className="text-[15px] font-bold uppercase tracking-wide">
-              {content.demo.assistantLabel}
-              {isSpeaking ? ' ...' : ''}
+              <span>{`${content.demo.assistantLabel}${isSpeaking ? ' ...' : ''}`}</span>
             </p>
           </div>
           <p className="mt-1 font-serif text-[22px] font-bold leading-snug text-[#1A1A17]">

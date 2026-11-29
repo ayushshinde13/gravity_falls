@@ -439,6 +439,28 @@ export function evaluateUtterance(
     return finalizeTaskState({ task: 'order_items', data: orderData }, lang);
   }
 
+  if (
+    isExplicitYes(cleaned) ||
+    /\b(hello|hi|hey|namaskar|namaste|nomoshkar|sahayak|service|services)\b/i.test(cleaned) ||
+    cleaned.includes('নমস্কার') ||
+    cleaned.includes('नमस्ते') ||
+    cleaned.includes('नमस्कार')
+  ) {
+    return {
+      language: lang,
+      task: 'unknown',
+      details: null,
+      missingField: null,
+      replyText:
+        lang === 'bn'
+          ? 'Apni kon service chan? Bolun — cab book, CESC bijli bill dewa, poribar-ke phone, oshudher reminder, product order, na emergency alert?'
+          : lang === 'hi'
+            ? 'Aap kaunsi seva chahte hain? Batayein — cab book, CESC bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
+            : 'Which service would you like? You can ask me to book a cab, pay your CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.',
+      needsConfirmation: false,
+    };
+  }
+
   return {
     language: lang,
     task: 'unknown',

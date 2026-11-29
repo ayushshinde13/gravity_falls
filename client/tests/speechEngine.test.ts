@@ -1,14 +1,25 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getDefaultEngineChoice } from '../src/lib/speech/engines/index';
+import {
+  DeepgramEngine,
+  resolveDeepgramLanguageParam,
+} from '../src/lib/speech/engines/DeepgramEngine';
 import { WisprEngine, buildWisprLanguageList } from '../src/lib/speech/engines/WisprEngine';
-import { downsampleTo16k, float32ToInt16PCM, int16ToBase64 } from '../src/lib/speech/audio/pcmEncoder';
+import {
+  calculateRms,
+  downsampleTo16k,
+  encodeWav16k,
+  float32ToInt16PCM,
+  int16ToBase64,
+} from '../src/lib/speech/audio/pcmEncoder';
+import { fetchMurfTtsAudio } from '../src/hooks/useSpeechSynthesis';
 import { LOW_CONFIDENCE_THRESHOLD } from '../src/lib/constants';
 import type { SpeechError } from '../src/lib/speech/engines/types';
 
 describe('Engine Selection & Configuration', () => {
-  it('exclusively selects wispr engine', () => {
-    assert.equal(getDefaultEngineChoice(), 'wispr');
+  it('selects deepgram as the default STT engine', () => {
+    assert.equal(getDefaultEngineChoice(), 'deepgram');
   });
 });
 
@@ -548,6 +559,193 @@ describe('WisprEngine real class protocol, audio routing, and lifecycle', () => 
       assert.equal(errors.length, 0);
     } finally {
       restore();
+    }
+  });
+});
+
+describe('DeepgramEngine & Murf TTS Client Helpers', () => {
+  it('resolves Deepgram language parameter honoring overrideLocale', () => {
+    assert.equal(resolveDeepgramLanguageParam({ language: 'bn' }), 'bn-IN');
+    assert.equal(resolveDeepgramLanguageParam({ language: 'hi' }), 'hi-IN');
+    assert.equal(resolveDeepgramLanguageParam({ language: 'en' }), 'en-IN');
+    assert.equal(resolveDeepgramLanguageParam({ language: 'mixed' }), 'multi');
+    assert.equal(
+      resolveDeepgramLanguageParam({ language: 'bn', overrideLocale: 'hi-IN' }),
+      'hi-IN'
+    );
+  });
+
+  it('encodes 16kHz PCM chunks into a valid RIFF/WAV header and calculates RMS', () => {
+    assert.equal(calculateRms(new Float32Array([0, 0, 0, 0])), 0);
+    assert.ok(calculateRms(new Float32Array([0.5, -0.5])) > 0.4);
+
+    const wav = encodeWav16k([new Int16Array([100, -100, 200])], 16000);
+    assert.equal(wav.length, 44 + 6);
+    assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), 'RIFF');
+    assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), 'WAVE');
+    assert.equal(String.fromCharCode(wav[36], wav[37], wav[38], wav[39]), 'data');
+  });
+
+  it('emits token-error when /api/voice/status reports deepgramConfigured=false', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevWindow = g.window;
+    const prevFetch = g.fetch;
+
+    g.window = {
+      navigator: {
+        mediaDevices: {
+          getUserMedia: async () => ({ getTracks: () => [{ stop: () => {} }] }),
+        },
+      },
+      AudioContext: class {},
+    };
+    g.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ deepgramConfigured: false }),
+    });
+
+    try {
+      const errors: SpeechError[] = [];
+      const engine = new DeepgramEngine({
+        onInterim: () => {},
+        onFinal: () => {},
+        onError: (err) => errors.push(err),
+      });
+
+      await assert.rejects(() => engine.start({ language: 'bn' }));
+      assert.equal(errors.length, 1);
+      assert.equal(errors[0].type, 'token-error');
+    } finally {
+      if (prevWindow === undefined) delete g.window;
+      else g.window = prevWindow;
+      if (prevFetch === undefined) delete g.fetch;
+      else g.fetch = prevFetch;
+    }
+  });
+
+  it('captures speech audio, uploads WAV to /api/voice/transcribe on stop(), and emits final transcript', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevWindow = g.window;
+    const prevFetch = g.fetch;
+
+    let processorRef: { onaudioprocess: ((ev: any) => void) | null } | null = null;
+    let transcribeUrl = '';
+
+    class StubAudioContext {
+      sampleRate = 16000;
+      destination = {};
+      createMediaStreamSource() {
+        return { connect: () => {} };
+      }
+      createScriptProcessor() {
+        processorRef = { onaudioprocess: null };
+        return {
+          ...processorRef,
+          set onaudioprocess(fn: ((ev: any) => void) | null) {
+            processorRef!.onaudioprocess = fn;
+          },
+          get onaudioprocess() {
+            return processorRef!.onaudioprocess;
+          },
+          connect: () => {},
+          disconnect: () => {},
+        };
+      }
+      createGain() {
+        return { gain: { value: 1 }, connect: () => {}, disconnect: () => {} };
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+
+    g.window = {
+      navigator: {
+        mediaDevices: {
+          getUserMedia: async () => ({ getTracks: () => [{ stop: () => {} }] }),
+        },
+      },
+      AudioContext: StubAudioContext,
+    };
+    g.fetch = async (url: string) => {
+      if (String(url).includes('/api/voice/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ deepgramConfigured: true }),
+        };
+      }
+      transcribeUrl = String(url);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          transcript: 'Howrah station jabo',
+          alternatives: ['Howrah station jabo'],
+          confidence: 0.92,
+        }),
+      };
+    };
+
+    try {
+      const finals: Array<{ transcript: string; confidence: number }> = [];
+      const interims: string[] = [];
+      const engine = new DeepgramEngine({
+        onInterim: (t) => interims.push(t),
+        onFinal: (transcript, _alts, confidence) => finals.push({ transcript, confidence }),
+        onError: () => {},
+      });
+
+      await engine.start({ language: 'bn' });
+      assert.equal(engine.isListening(), true);
+
+      // Simulate active speech frame above RMS threshold
+      const speechBuffer = new Float32Array(512).fill(0.1);
+      processorRef!.onaudioprocess?.({
+        inputBuffer: { getChannelData: () => speechBuffer },
+      });
+
+      engine.stop();
+      await new Promise((r) => setTimeout(r, 20));
+
+      assert.equal(interims.length, 1);
+      assert.ok(transcribeUrl.includes('/api/voice/transcribe?language=bn-IN'));
+      assert.equal(finals.length, 1);
+      assert.equal(finals[0].transcript, 'Howrah station jabo');
+      assert.equal(finals[0].confidence, 0.92);
+    } finally {
+      if (prevWindow === undefined) delete g.window;
+      else g.window = prevWindow;
+      if (prevFetch === undefined) delete g.fetch;
+      else g.fetch = prevFetch;
+    }
+  });
+
+  it('fetchMurfTtsAudio returns data URI on 200 and clean null on 502/503 fallback', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevFetch = g.fetch;
+
+    try {
+      g.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ audioBase64: 'SUQzBAAAAAA=', mimeType: 'audio/mpeg' }),
+      });
+      const okResult = await fetchMurfTtsAudio('Namaskar', 'bn', 0.86);
+      assert.equal(okResult.audioSrc, 'data:audio/mpeg;base64,SUQzBAAAAAA=');
+
+      g.fetch = async () => ({
+        ok: false,
+        status: 502,
+        json: async () => ({ error: 'rejected' }),
+      });
+      const fallbackResult = await fetchMurfTtsAudio('Namaskar', 'bn', 0.86);
+      assert.equal(fallbackResult.audioSrc, null);
+      assert.equal(fallbackResult.unavailableStatus, 502);
+    } finally {
+      if (prevFetch === undefined) delete g.fetch;
+      else g.fetch = prevFetch;
     }
   });
 });

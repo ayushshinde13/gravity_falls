@@ -173,6 +173,7 @@ export function resolveUnderstandDecision(
 
 export interface AssistantState {
   phase: AssistantPhase;
+  resumePhase: 'home' | 'clarifying' | 'confirmation' | 'emergency';
   replyLanguage: AppLanguage;
   transcript: string;
   interimTranscript: string;
@@ -185,8 +186,18 @@ export interface AssistantState {
   history: HistoryItem[];
 }
 
+export function getEffectivePhase(
+  state: Pick<AssistantState, 'phase' | 'resumePhase'>
+): AssistantPhase {
+  if (state.phase === 'listening' || state.phase === 'thinking') {
+    return state.resumePhase ?? 'home';
+  }
+  return state.phase;
+}
+
 export type AssistantAction =
   | { type: 'START_LISTENING' }
+  | { type: 'CANCEL_LISTENING' }
   | { type: 'SET_INTERIM'; text: string }
   | { type: 'START_THINKING'; transcript: string }
   | {
@@ -225,6 +236,7 @@ export type AssistantAction =
 
 export const initialAssistantState: AssistantState = {
   phase: 'home',
+  resumePhase: 'home',
   replyLanguage: 'en',
   transcript: '',
   interimTranscript: '',
@@ -237,14 +249,38 @@ export const initialAssistantState: AssistantState = {
   history: [],
 };
 
+function preserveActivePhase(
+  state: Pick<AssistantState, 'phase' | 'resumePhase'>
+): AssistantState['resumePhase'] {
+  if (
+    state.phase === 'clarifying' ||
+    state.phase === 'confirmation' ||
+    state.phase === 'emergency'
+  ) {
+    return state.phase;
+  }
+  if (state.phase === 'listening' || state.phase === 'thinking') {
+    return state.resumePhase ?? 'home';
+  }
+  return 'home';
+}
+
 export function assistantReducer(state: AssistantState, action: AssistantAction): AssistantState {
   switch (action.type) {
     case 'START_LISTENING':
       return {
         ...state,
         phase: 'listening',
+        resumePhase: preserveActivePhase(state),
         interimTranscript: '',
         silenceAsked: false,
+      };
+    case 'CANCEL_LISTENING':
+      return {
+        ...state,
+        phase: preserveActivePhase(state),
+        resumePhase: 'home',
+        interimTranscript: '',
       };
     case 'SET_INTERIM':
       return {
@@ -255,6 +291,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'thinking',
+        resumePhase: preserveActivePhase(state),
         transcript: action.transcript,
         interimTranscript: '',
       };
@@ -262,6 +299,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'clarifying',
+        resumePhase: 'home',
         replyLanguage: action.language,
         details: action.details,
         missingField: action.missingField,
@@ -273,6 +311,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'confirmation',
+        resumePhase: 'home',
         replyLanguage: action.language,
         details: action.details,
         missingField: null,
@@ -284,6 +323,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'done',
+        resumePhase: 'home',
         replyLanguage: action.language,
         replyText: action.replyText,
         missingField: null,
@@ -294,6 +334,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'emergency',
+        resumePhase: 'home',
         replyLanguage: action.language,
         details: action.details,
         replyText: action.replyText,
@@ -303,31 +344,39 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'home',
+        resumePhase: 'home',
         replyLanguage: action.language,
         replyText: action.replyText,
         details: null,
         missingField: null,
         showTapFallback: true,
       };
-    case 'RECORD_FAILURE':
+    case 'RECORD_FAILURE': {
+      const activePhase = preserveActivePhase(state);
       return {
         ...state,
-        phase: 'home',
+        phase: activePhase === 'confirmation' || activePhase === 'emergency' ? activePhase : 'home',
+        resumePhase: 'home',
         failureCount: state.failureCount + 1,
         replyText: action.replyText,
         showTapFallback: action.showFallback,
       };
-    case 'RECORD_SILENCE':
+    }
+    case 'RECORD_SILENCE': {
+      const activePhase = preserveActivePhase(state);
       return {
         ...state,
-        phase: 'home',
+        phase: activePhase === 'confirmation' || activePhase === 'emergency' ? activePhase : 'home',
+        resumePhase: 'home',
         silenceAsked: true,
         replyText: action.replyText,
       };
+    }
     case 'SHOW_FALLBACK':
       return {
         ...state,
         phase: 'home',
+        resumePhase: 'home',
         showTapFallback: true,
         replyText: action.replyText,
       };
@@ -335,6 +384,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'home',
+        resumePhase: 'home',
         details: null,
         missingField: null,
         replyText: action.replyText,
@@ -344,6 +394,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
       return {
         ...state,
         phase: 'home',
+        resumePhase: 'home',
         transcript: '',
         interimTranscript: '',
         replyText: '',

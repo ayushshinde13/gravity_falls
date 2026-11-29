@@ -5,5 +5,6 @@ export const rateLimiter = rateLimit({
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path.startsWith('/api/voice') || req.path.startsWith('/voice'),
   message: { success: false, error: 'Too many requests, please try again later.' },
 });

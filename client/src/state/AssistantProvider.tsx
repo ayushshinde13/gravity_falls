@@ -37,6 +37,7 @@ import { formatTimeNow, makeId } from '@/lib/utils';
 import {
   assistantReducer,
   buildLowConfidenceReadback,
+  getEffectivePhase,
   initialAssistantState,
   resolveLowConfidenceCandidateReply,
   resolveUnderstandDecision,
@@ -145,7 +146,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     replyLanguage: language,
   });
   const [engineNotice, setEngineNotice] = useState<string | null>(null);
-  const [lastAnswerPath, setLastAnswerPath] = useState<string>('Wispr Flow');
+  const [lastAnswerPath, setLastAnswerPath] = useState<string>('Deepgram STT');
   const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [contacts, setContacts] = useState<SavedContact[]>(DEMO_CONTACTS);
   const [essentials, setEssentials] = useState<SavedEssential[]>(DEMO_ESSENTIALS);
@@ -319,7 +320,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     await cancelPendingTaskFlow(
       pendingRefs.current,
       {
-        phase: current.phase,
+        phase: getEffectivePhase(current),
         details: current.details,
         replyLanguage: current.replyLanguage,
       },
@@ -371,7 +372,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
       // Fast-path explicit Yes or pure No during confirmation/emergency
       // BEFORE invalidating actionEpoch or clearing pendingCreatePromise.
-      const fastPath = getConfirmationFastPath(current.phase, trimmed, alternatives);
+      const effectivePhase = getEffectivePhase(current);
+      const fastPath = getConfirmationFastPath(effectivePhase, trimmed, alternatives);
       if (fastPath === 'confirm') {
         if (pendingRefs.current.confirmingEpoch !== pendingRefs.current.actionEpoch) {
           dispatch({ type: 'START_THINKING', transcript: trimmed });
@@ -386,7 +388,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       }
 
       const isConfirmationLike =
-        current.phase === 'confirmation' || current.phase === 'emergency';
+        effectivePhase === 'confirmation' || effectivePhase === 'emergency';
       if (!isConfirmationLike) {
         pendingRefs.current.actionEpoch += 1;
         pendingRefs.current.pendingCreatePromise = null;
@@ -425,7 +427,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
       const explicitNo = isPureExplicitNo(trimmed);
       const hasExplicitNo = isExplicitNo(trimmed);
-      const decision = resolveUnderstandDecision(current.phase, result, {
+      const decision = resolveUnderstandDecision(effectivePhase, result, {
         explicitNo,
         hasExplicitNo,
       });
@@ -461,7 +463,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
           void cancelCurrentTask();
           return;
         case 'reprompt_confirmation':
-          if (current.phase === 'emergency' && current.details) {
+          if (effectivePhase === 'emergency' && current.details) {
             dispatch({
               type: 'START_EMERGENCY',
               language: decision.language,
@@ -598,7 +600,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
   const handleSilence = useCallback(() => {
     const current = stateRef.current;
-    if (current.phase === 'confirmation') {
+    const effectivePhase = getEffectivePhase(current);
+    if (effectivePhase === 'confirmation' || effectivePhase === 'emergency') {
       if (current.silenceAsked) {
         // Second silence during confirmation: cancel safely with no action per rule B7
         void cancelCurrentTask();
@@ -686,7 +689,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     if (isListening) {
       stopListening();
       if (stateRef.current.phase === 'listening') {
-        dispatch({ type: 'RESET_HOME' });
+        dispatch({ type: 'CANCEL_LISTENING' });
       }
       return;
     }

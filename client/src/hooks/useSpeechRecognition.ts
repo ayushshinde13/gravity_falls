@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SILENCE_TIMEOUT_MS, LOW_CONFIDENCE_THRESHOLD } from '../lib/constants';
 import {
-  WisprEngine,
+  DeepgramEngine,
   classifySpeechErrorAction,
   getDefaultEngineChoice,
   shouldScheduleSilenceOnInterim,
@@ -79,14 +79,17 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     }, SILENCE_TIMEOUT_MS);
   }, [clearSilenceTimer, onSilence]);
 
-  // Environment feature check - requires mediaDevices getUserMedia & WebSocket for Wispr Flow
+  // Environment feature check - requires mediaDevices.getUserMedia & Web Audio API for Deepgram STT
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const hasMedia = Boolean(window.navigator?.mediaDevices?.getUserMedia);
-    const hasWebSocket = typeof WebSocket !== 'undefined';
+    const hasAudioCtx = Boolean(
+      window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    );
 
-    if (!hasMedia || !hasWebSocket) {
+    if (!hasMedia || !hasAudioCtx) {
       setPermission('unsupported');
     }
   }, []);
@@ -183,7 +186,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
         },
       };
 
-      return new WisprEngine(callbacks);
+      return new DeepgramEngine(callbacks);
     },
     [
       clearSilenceTimer,

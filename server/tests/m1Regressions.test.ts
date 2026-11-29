@@ -195,6 +195,20 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.equal(res.body.source, 'fallback');
   });
 
+  it('POST /api/understand prompts for which service when user says "Yes." on home screen without pending task', async () => {
+    const res = await api('POST', '/api/understand', {
+      transcript: 'Yes.',
+      language: 'en',
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.task, 'unknown');
+    assert.equal(res.body.details, null);
+    assert.equal(res.body.pendingActionId, null);
+    assert.equal(res.body.needsConfirmation, false);
+    assert.match(res.body.replyText, /Which service would you like/i);
+  });
+
   it('POST /api/understand supports multi-turn clarification (drop -> ac -> confirm) via pendingActionId', async () => {
     // Turn 1: missing drop
     const turn1 = await api('POST', '/api/understand', {
