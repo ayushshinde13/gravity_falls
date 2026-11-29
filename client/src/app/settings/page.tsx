@@ -7,43 +7,25 @@ import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { Button } from '@/components/ui/Button';
 import { useLanguage } from '@/context/LanguageContext';
-import { DEMO_CONTACTS, DEMO_ESSENTIALS } from '@/lib/constants';
-import { getContacts } from '@/lib/api/contacts';
-import { getFavourites } from '@/lib/api/favourites';
-import { getMe, updateMe } from '@/lib/api/users';
-import type { SavedContact, SavedEssential } from '@/types/intent';
-import type { UserProfile } from '@/types/api';
+import { useAssistant } from '@/hooks/useAssistant';
 
 export default function SettingsPage() {
   const { content } = useLanguage();
+  const { userProfile, contacts, essentials, updateUserProfile, refreshProfileData } =
+    useAssistant();
   const s = content.settingsPage;
   const [micState, setMicState] = useState<'prompt' | 'granted' | 'denied'>('prompt');
-  const [contacts, setContacts] = useState<SavedContact[]>(DEMO_CONTACTS);
-  const [essentials, setEssentials] = useState<SavedEssential[]>(DEMO_ESSENTIALS);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
-    getContacts().then(setContacts).catch(() => {});
-    getFavourites().then(setEssentials).catch(() => {});
-    getMe().then(setUserProfile).catch(() => {});
-  }, []);
+    void refreshProfileData();
+  }, [refreshProfileData]);
 
   const handleAddressSelect = async (addr: string) => {
-    try {
-      const updated = await updateMe({ homeAddress: addr });
-      setUserProfile(updated);
-    } catch {
-      if (userProfile) setUserProfile({ ...userProfile, homeAddress: addr });
-    }
+    await updateUserProfile({ homeAddress: addr });
   };
 
   const handleRateSelect = async (rate: number) => {
-    try {
-      const updated = await updateMe({ voiceRate: rate });
-      setUserProfile(updated);
-    } catch {
-      if (userProfile) setUserProfile({ ...userProfile, voiceRate: rate });
-    }
+    await updateUserProfile({ voiceRate: rate });
   };
 
   const checkMic = async () => {

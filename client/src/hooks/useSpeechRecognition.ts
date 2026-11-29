@@ -1,15 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SILENCE_TIMEOUT_MS, LOW_CONFIDENCE_THRESHOLD } from '@/lib/constants';
+import { SILENCE_TIMEOUT_MS, LOW_CONFIDENCE_THRESHOLD } from '../lib/constants';
 import {
   WisprEngine,
+  classifySpeechErrorAction,
   getDefaultEngineChoice,
+  shouldScheduleSilenceOnInterim,
   type SpeechEngine,
   type SpeechEngineName,
   type SpeechError,
-} from '@/lib/speech/engines';
-import type { AppLanguage } from '@/types/intent';
+  type SpeechErrorAction,
+} from '../lib/speech/engines';
+import type { AppLanguage } from '../types/intent';
+
+export { classifySpeechErrorAction, shouldScheduleSilenceOnInterim, type SpeechErrorAction };
 
 export type MicPermissionState = 'unknown' | 'granted' | 'denied' | 'unsupported';
 
@@ -21,6 +26,7 @@ export interface UseSpeechRecognitionOptions {
   onLowConfidence: (candidateText?: string, confidence?: number) => void;
   onSilence: () => void;
   onPermissionDenied: () => void;
+  onError?: (error: SpeechError) => void;
 }
 
 export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
@@ -32,6 +38,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
     onLowConfidence,
     onSilence,
     onPermissionDenied,
+    onError,
   } = options;
 
   const [activeEngineName] = useState<SpeechEngineName>(getDefaultEngineChoice);
@@ -47,6 +54,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gotResultRef = useRef(false);
   const isStartingRef = useRef(false);
+  const isStoppedRef = useRef(false);
 
   const clearSilenceTimer = useCallback(() => {
     if (silenceTimerRef.current) {
@@ -54,6 +62,22 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
       silenceTimerRef.current = null;
     }
   }, []);
+
+  const scheduleSilenceTimer = useCallback(() => {
+    clearSilenceTimer();
+    silenceTimerRef.current = setTimeout(() => {
+      if (!gotResultRef.current && !isStoppedRef.current) {
+        try {
+          engineRef.current?.abort();
+        } catch {
+          // Ignore
+        }
+        setIsListening(false);
+        isStartingRef.current = false;
+        onSilence();
+      }
+    }, SILENCE_TIMEOUT_MS);
+  }, [clearSilenceTimer, onSilence]);
 
   // Environment feature check - requires mediaDevices getUserMedia & WebSocket for Wispr Flow
   useEffect(() => {
@@ -68,20 +92,10 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
   }, []);
 
   const stopListening = useCallback(() => {
+    isStoppedRef.current = true;
     clearSilenceTimer();
     try {
       engineRef.current?.stop();
-    } catch {
-      // Ignore
-    }
-    setIsListening(false);
-    isStartingRef.current = false;
-  }, [clearSilenceTimer]);
-
-  const abortListening = useCallback(() => {
-    clearSilenceTimer();
-    try {
-      engineRef.current?.abort();
     } catch {
       // Ignore
     }
@@ -102,6 +116,15 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
       const callbacks = {
         onInterim: (text: string) => {
           setInterimTranscript(text);
+          if (
+            shouldScheduleSilenceOnInterim({
+              text,
+              gotResult: gotResultRef.current,
+              isStopped: isStoppedRef.current,
+            })
+          ) {
+            scheduleSilenceTimer();
+          }
           onInterim?.(text);
         },
         onFinal: (finalText: string, alts: string[] = [], conf = 0) => {
@@ -135,26 +158,43 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
           isStartingRef.current = false;
           setLastError(err);
 
-          if (err.type === 'not-allowed' || err.type === 'service-not-allowed') {
-            setPermission('denied');
-            onPermissionDenied();
-            return;
-          }
-
-          if (err.type === 'no-speech') {
-            onSilence();
-            return;
-          }
-
-          if (err.type === 'audio-capture' || err.type === 'network' || err.type === 'socket-error' || err.type === 'token-error' || err.type === 'timeout') {
-            onLowConfidence();
+          const action = classifySpeechErrorAction(err.type);
+          switch (action) {
+            case 'permission-denied':
+              setPermission('denied');
+              onPermissionDenied();
+              return;
+            case 'unsupported':
+              setPermission('unsupported');
+              onError?.(err);
+              return;
+            case 'silence':
+              onSilence();
+              return;
+            case 'retry-low-confidence':
+              onLowConfidence();
+              return;
+            case 'fatal-error':
+              onError?.(err);
+              return;
+            case 'ignore':
+              return;
           }
         },
       };
 
       return new WisprEngine(callbacks);
     },
-    [clearSilenceTimer, onInterim, onLowConfidence, onPermissionDenied, onSilence, onTranscript]
+    [
+      clearSilenceTimer,
+      onError,
+      onInterim,
+      onLowConfidence,
+      onPermissionDenied,
+      onSilence,
+      onTranscript,
+      scheduleSilenceTimer,
+    ]
   );
 
   const startListening = useCallback(
@@ -169,6 +209,7 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
         return;
       }
       isStartingRef.current = true;
+      isStoppedRef.current = false;
 
       clearSilenceTimer();
       gotResultRef.current = false;
@@ -189,25 +230,24 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
 
       try {
         await activeEngine.start({ language, overrideLocale });
+        if (isStoppedRef.current || engineRef.current !== activeEngine) {
+          if (engineRef.current === activeEngine) {
+            isStartingRef.current = false;
+            setIsListening(false);
+          }
+          return;
+        }
         setPermission('granted');
         setIsListening(true);
         isStartingRef.current = false;
 
-        // Silence timeout: SILENCE_TIMEOUT_MS (6000ms)
-        silenceTimerRef.current = setTimeout(() => {
-          if (!gotResultRef.current) {
-            try {
-              activeEngine.stop();
-            } catch {
-              // Ignore
-            }
-            setIsListening(false);
-            onSilence();
-          }
-        }, SILENCE_TIMEOUT_MS);
+        // Silence timeout: SILENCE_TIMEOUT_MS (6000ms), reset on non-empty interim transcripts
+        scheduleSilenceTimer();
       } catch {
-        setIsListening(false);
-        isStartingRef.current = false;
+        if (engineRef.current === activeEngine) {
+          setIsListening(false);
+          isStartingRef.current = false;
+        }
       }
     },
     [
@@ -216,12 +256,13 @@ export function useSpeechRecognition(options: UseSpeechRecognitionOptions) {
       isListening,
       isSpeaking,
       language,
-      onSilence,
+      scheduleSilenceTimer,
     ]
   );
 
   useEffect(() => {
     return () => {
+      isStoppedRef.current = true;
       clearSilenceTimer();
       try {
         engineRef.current?.abort();

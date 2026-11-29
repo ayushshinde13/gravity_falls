@@ -19,7 +19,7 @@ export function CallCard({ data }: { data: Partial<CallDetails> }) {
       <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3">
         <dt className="text-[15px] font-semibold text-[#1A1A17]">Phone</dt>
         <dd className="mt-1 font-serif text-[22px] font-bold text-[#1A1A17]">
-          {data.phoneMask ?? '+91 98300 •••12'}
+          {data.phoneMask ?? '+91 98300 •••21'}
         </dd>
       </div>
     </dl>

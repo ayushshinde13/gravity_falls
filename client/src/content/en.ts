@@ -118,7 +118,6 @@ export const enContent: SiteContent = {
         label: 'Emergency',
         title: 'Emergency Alert',
         subtitle: 'Sending live location to family...',
-        countdownPrefix: 'Sending in',
         cancel: 'Cancel',
       },
     },
@@ -180,7 +179,7 @@ export const enContent: SiteContent = {
       body: [
         'Can I mix Bengali, Hindi, and English in one sentence? Yes. Sahayak listens for mixed-language phrases and replies in your primary language.',
         'Will Sahayak ever book or pay without asking? Never. Every action is read back aloud and only runs after you say "Yes", "Haan", or "Hyan" (or tap Confirm).',
-        'What if my microphone is off or noisy? After two unclear tries or denied permission, Sahayak offers six large, easy-to-tap buttons.',
+        'What if my microphone is off or noisy? After three unclear tries or denied permission, Sahayak offers six large, easy-to-tap buttons.',
       ],
     },
     contact: {
@@ -194,7 +193,7 @@ export const enContent: SiteContent = {
     privacy: {
       title: 'Privacy Policy',
       body: [
-        'Sahayak stores nothing sensitive. Your voice transcripts, contacts, addresses, and payment confirmations stay inside your current browser session only.',
+        'Sahayak never records or stores your microphone audio. Demo contacts, addresses, and recent confirmations are used only for this local demo and can be cleared anytime.',
         'Only your selected display language (বাংলা, हिन्दी, or English) is remembered locally so the interface stays in your preferred script.',
       ],
     },
@@ -218,7 +217,7 @@ export const enContent: SiteContent = {
     pageTitle: 'Sahayak Voice Assistant',
     backHome: 'Back to Home',
     settingsLink: 'Saved List & Mic',
-    historyLink: 'Session Activity',
+    historyLink: 'Recent Activity',
     micTapToSpeak: 'Tap to Speak',
     micTapToStop: 'Tap to Stop',
     wakeWordToggle: 'Listen for "Sahayak"',
@@ -242,13 +241,11 @@ export const enContent: SiteContent = {
     micDeniedTapPrompt: 'Choose a task below:',
     unsupportedSpeechTitle: 'Voice mic is unavailable in this browser',
     unsupportedSpeechBody:
-      'You can test every Bengali, Hindi, and English command using the text box or the six large task buttons below.',
+      'You can test every Bengali, Hindi, and English command using the sample phrase buttons or the six large task buttons below.',
     unsupportedRequestReply:
       'I can help you book a cab, pay a CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency SOS. Please choose one below.',
     fallbackHeading: 'Tap a task to begin',
     emergencyTitle: 'Emergency SOS',
-    emergencySendingIn: 'Sharing live location with family in',
-    emergencySeconds: 'seconds',
     emergencySent: 'Done. Emergency alert and location shared with your family.',
     emergencyCancelled: 'Emergency alert cancelled. You are safe.',
     cancelledReply: 'Okay, cancelled. Nothing was booked or changed.',
@@ -299,12 +296,12 @@ export const enContent: SiteContent = {
     micStatusPrompt: 'Microphone has not been tested yet.',
   },
   historyPage: {
-    title: 'Session Activity',
-    subtitle: 'Actions completed during this session only.',
+    title: 'Recent Activity',
+    subtitle: 'Actions logged in this demo (persisted when connected to the local server).',
     backToDemo: 'Back to Voice Demo',
-    emptyText: 'No actions completed yet in this session. Try booking a cab or setting a reminder in the demo.',
-    privacyNote: 'Cleared automatically when you close this tab.',
-    clearBtn: 'Clear Session List',
+    emptyText: 'No actions logged yet. Try booking a cab or setting a reminder in the demo.',
+    privacyNote: 'You can clear this activity list anytime using the button below.',
+    clearBtn: 'Clear Activity List',
     completedBadge: 'Done',
     cancelledBadge: 'Cancelled',
   },

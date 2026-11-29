@@ -10,6 +10,10 @@ export const getHistory = asyncHandler(async (req: Request, res: Response) => {
 
 export const deleteHistory = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.userId || 'demo_user_kolkata';
-  await ActionLog.deleteMany({ userId });
-  res.json({ success: true, message: 'History cleared successfully' });
+  const result = await ActionLog.deleteMany({ userId });
+  res.json({
+    success: true,
+    count: result.deletedCount ?? 0,
+    message: 'History cleared successfully',
+  });
 });

@@ -4,6 +4,7 @@ export interface IPendingAction extends Document {
   userId: string;
   task: string;
   slots: Record<string, unknown>;
+  missingField?: string | null;
   readbackText: string;
   language: string;
   status: 'pending' | 'confirmed' | 'cancelled' | 'expired';
@@ -15,6 +16,7 @@ const pendingActionSchema = new Schema<IPendingAction>(
     userId: { type: String, required: true, index: true },
     task: { type: String, required: true },
     slots: { type: Schema.Types.Mixed, default: {} },
+    missingField: { type: String, default: null },
     readbackText: { type: String, required: true },
     language: { type: String, default: 'en' },
     status: {

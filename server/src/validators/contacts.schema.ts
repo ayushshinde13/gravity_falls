@@ -1,4 +1,14 @@
 import { z } from 'zod';
+import mongoose from 'mongoose';
+
+export const objectIdParamSchema = z.object({
+  id: z
+    .string()
+    .min(1, 'ID is required')
+    .refine((val) => mongoose.isValidObjectId(val), {
+      message: 'Invalid ID format',
+    }),
+});
 
 export const createContactSchema = z.object({
   name: z.string().min(1, 'Name is required'),

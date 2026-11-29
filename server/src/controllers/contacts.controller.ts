@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { Contact } from '../models/Contact.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -21,6 +22,9 @@ export const addContact = asyncHandler(async (req: Request, res: Response) => {
 export const deleteContact = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.userId || 'demo_user_kolkata';
   const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    throw ApiError.badRequest('Invalid ID format');
+  }
   const deleted = await Contact.findOneAndDelete({ _id: id, userId });
   if (!deleted) {
     throw ApiError.notFound('Contact not found');

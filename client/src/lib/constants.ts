@@ -1,4 +1,4 @@
-import type { SavedContact, SavedEssential } from '@/types/intent';
+import type { SavedContact, SavedEssential } from '../types/intent';
 
 export const WAKE_WORDS = ['sahayak', 'sahay', 'সহায়ক', 'সাহায্য', 'सहायक'];
 
@@ -12,31 +12,33 @@ export const DEMO_CONTACTS: SavedContact[] = [
     id: 'c1',
     name: 'Riya',
     relation: 'Daughter',
-    phoneMask: '+91 98300 •••12',
+    phoneMask: '+91 98300 •••21',
     aliases: ['riya', 'riyah', 'রিয়া', 'रिया', 'daughter', 'meye', 'beti'],
     isEmergency: true,
   },
   {
     id: 'c2',
-    name: 'Arjun',
+    name: 'Rahul',
     relation: 'Son',
     phoneMask: '+91 98310 •••45',
-    aliases: ['arjun', 'orjun', 'অর্জুন', 'अर्जुन', 'son', 'chele', 'beta'],
+    aliases: ['rahul', 'chele', 'beta', 'son', 'রাহুল', 'राहुल'],
     isEmergency: true,
   },
   {
     id: 'c3',
     name: 'Dr. Sen',
-    relation: 'Family Doctor',
-    phoneMask: '+91 98301 •••88',
-    aliases: ['dr sen', 'doctor sen', 'sen', 'daktar', 'doctor', 'ডাক্তার', 'डॉक्टर'],
+    relation: 'Neighbour & Family Doctor',
+    phoneMask: '+91 98301 •••65',
+    aliases: ['dr sen', 'doctor sen', 'sen', 'daktar', 'doctor', 'neighbour', 'ডাক্তার', 'डॉक्टर'],
+    isEmergency: true,
   },
   {
     id: 'c4',
     name: 'Ananya',
     relation: 'Niece',
-    phoneMask: '+91 98304 •••71',
+    phoneMask: '+91 98304 •••23',
     aliases: ['ananya', 'অনন্যা', 'अनन्या'],
+    isEmergency: false,
   },
 ];
 

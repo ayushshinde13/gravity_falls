@@ -37,7 +37,7 @@ export function ConfirmationScreen({
   } else if (details?.task === 'call_contact') {
     primaryLine = details.data.contactName ?? 'Riya';
     secondaryLine = details.data.relation ?? 'Daughter';
-    highlightLine = details.data.phoneMask ?? '+91 98300 •••12';
+    highlightLine = details.data.phoneMask ?? '+91 98300 •••21';
   } else if (details?.task === 'set_reminder') {
     primaryLine = details.data.medicine ?? 'Metformin';
     secondaryLine = content.demo.labels.time;

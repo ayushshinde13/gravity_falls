@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction, ErrorRequestHandler } from 'express';
+import mongoose from 'mongoose';
 import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 
@@ -8,6 +9,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
       success: false,
       error: err.message,
       details: err.details,
+    });
+    return;
+  }
+
+  if (err instanceof mongoose.Error.CastError || (err as { name?: string })?.name === 'CastError') {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid ID format',
     });
     return;
   }

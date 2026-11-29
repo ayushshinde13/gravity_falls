@@ -10,21 +10,28 @@ export interface CallContactResult {
   summary: string;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export async function handleCallContact(userId: string, slots: Record<string, any>): Promise<CallContactResult> {
-  const contactName = slots.contactName || 'Rahul';
-  const relation = slots.relation || 'Family';
+  const contactName = String(slots.contactName || 'Rahul').trim();
+  let relation = slots.relation || 'Family';
   let phone = '+91 98310 12345';
 
   try {
     const found = await Contact.findOne({
       userId,
       $or: [
-        { name: new RegExp(contactName, 'i') },
+        { name: new RegExp(escapeRegExp(contactName), 'i') },
         { aliases: contactName.toLowerCase() },
       ],
     });
     if (found) {
       phone = found.phone;
+      if (!slots.relation && found.relation) {
+        relation = found.relation;
+      }
     }
   } catch {
     // fallback

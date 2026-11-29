@@ -73,11 +73,11 @@ const NO_WORDS = new Set([
 ]);
 
 const NO_PHRASES = [
+  'not now',
   'dorkar nei',
   'lagbe na',
   'chahiye nahi',
   'nahi chahiye',
-  'lagbe na',
   'লাগবে না',
   'দরকার নেই',
   'नहीं चाहिए',
@@ -131,14 +131,63 @@ export function isExplicitNo(text: string): boolean {
   return tokens.some((t) => NO_WORDS.has(t));
 }
 
+const NO_FILLER_WORDS = new Set([
+  'please',
+  'plz',
+  'it',
+  'this',
+  'that',
+  'thanks',
+  'thank',
+  'you',
+  'now',
+  'abhi',
+  'ekhon',
+  'karo',
+  'koro',
+  'kijiye',
+  'korbo',
+  'korun',
+]);
+
+/**
+ * Returns true ONLY when the utterance is a pure cancellation/rejection
+ * without additional correction/slot words (e.g. "no", "no cancel", "nahi",
+ * "বাতিল করো" -> true; "no, make it AC", "no, call Dr. Sen" -> false).
+ */
+export function isPureExplicitNo(text: string): boolean {
+  if (!isExplicitNo(text)) return false;
+  let remaining = normalizeSpeechText(text);
+  if (!remaining) return false;
+
+  for (const phrase of [...NO_PHRASES, ...YES_PHRASES]) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    remaining = remaining.replace(new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`, 'g'), ' ');
+  }
+
+  const leftoverTokens = remaining
+    .split(' ')
+    .map((t) => t.trim())
+    .filter(
+      (t) =>
+        t.length > 0 &&
+        !NO_WORDS.has(t) &&
+        !NO_FILLER_WORDS.has(t) &&
+        !YES_WORDS.has(t)
+    );
+
+  return leftoverTokens.length === 0;
+}
+
 /**
  * Checks all speech recognition alternatives for an explicit confirmation or cancellation.
  * If any alternative is an explicit yes/no, returns it.
  */
 export function checkAlternativesYesNo(alternatives: string[]): 'yes' | 'no' | null {
   for (const alt of alternatives) {
-    if (isExplicitYes(alt)) return 'yes';
-    if (isExplicitNo(alt)) return 'no';
+    const isNo = isExplicitNo(alt);
+    if (isExplicitYes(alt) && !isNo) return 'yes';
+    if (isNo) return 'no';
   }
   return null;
 }

@@ -2,6 +2,7 @@ import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import http from 'node:http';
+import mongoose from 'mongoose';
 import app from '../src/app.js';
 import { PendingAction } from '../src/models/PendingAction.js';
 import { ActionLog } from '../src/models/ActionLog.js';
@@ -66,7 +67,7 @@ async function api(method: string, path: string, body?: any, headers?: Record<st
 before(async () => {
   // Stub Mongoose models to use in-memory collections
   (PendingAction as any).create = async (doc: any) => {
-    const id = doc._id || `act_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const id = doc._id || new mongoose.Types.ObjectId().toString();
     const saved = { ...doc, _id: id };
     memoryPendingActions.set(id.toString(), saved);
     return saved;
@@ -76,10 +77,22 @@ before(async () => {
     return memoryPendingActions.get(id.toString()) || null;
   };
 
-  (PendingAction as any).findOneAndUpdate = async (filter: any, update: any) => {
+  (PendingAction as any).findOne = async (filter: any) => {
+    const id = filter?._id?.toString();
+    const existing = id ? memoryPendingActions.get(id) : null;
+    if (!existing) return null;
+    if (filter.userId && existing.userId !== filter.userId) return null;
+    return existing;
+  };
+
+  (PendingAction as any).findOneAndUpdate = async (filter: any, update: any, opts?: any) => {
     const id = filter._id?.toString();
     const existing = memoryPendingActions.get(id);
     if (!existing) return null;
+
+    if (filter.userId && existing.userId !== filter.userId) {
+      return null;
+    }
 
     if (filter.status && existing.status !== filter.status) {
       return null;
@@ -87,7 +100,7 @@ before(async () => {
 
     const updated = { ...existing, ...update };
     memoryPendingActions.set(id, updated);
-    return existing; // findOneAndUpdate returns old doc by default
+    return opts?.new ? updated : existing; // findOneAndUpdate returns old doc by default
   };
 
   (PendingAction as any).findByIdAndUpdate = async (id: any, update: any) => {
@@ -111,8 +124,9 @@ before(async () => {
   });
 
   (ActionLog as any).deleteMany = async () => {
+    const deletedCount = memoryActionLogs.length;
     memoryActionLogs.length = 0;
-    return { acknowledged: true };
+    return { acknowledged: true, deletedCount };
   };
 
   (User as any).findById = async () => ({
@@ -241,7 +255,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
   });
 
   it('Confirmation: confirm single pending action succeeds and logs row', async () => {
-    const actionId = 'test_act_confirm_1';
+    const actionId = '65f200000000000000000001';
     memoryPendingActions.set(actionId, {
       _id: actionId,
       userId: 'demo_user_kolkata',
@@ -263,7 +277,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
   });
 
   it('Confirmation: concurrent Promise.all double confirm allows exactly ONE execution', async () => {
-    const actionId = 'test_act_concurrent_double';
+    const actionId = '65f200000000000000000002';
     memoryPendingActions.set(actionId, {
       _id: actionId,
       userId: 'demo_user_kolkata',
@@ -294,7 +308,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
   });
 
   it('Confirmation: rejects expired pending action (in code check) without executing', async () => {
-    const actionId = 'test_act_expired';
+    const actionId = '65f200000000000000000003';
     memoryPendingActions.set(actionId, {
       _id: actionId,
       userId: 'demo_user_kolkata',
@@ -314,7 +328,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
   });
 
   it('Confirmation: cancel then confirm is rejected with 400', async () => {
-    const actionId = 'test_act_cancel_then_confirm';
+    const actionId = '65f200000000000000000004';
     memoryPendingActions.set(actionId, {
       _id: actionId,
       userId: 'demo_user_kolkata',
@@ -339,7 +353,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
   });
 
   it('Confirmation: non-existent id returns clean 404', async () => {
-    const res = await api('POST', '/api/actions/non_existent_id_999/confirm');
+    const res = await api('POST', '/api/actions/65f200000000000000000999/confirm');
     console.log('[AUDIT RUNTIME] Non-existent ID ->', res.status, JSON.stringify(res.body));
 
     assert.equal(res.status, 404);

@@ -1,4 +1,4 @@
-import type { AppLanguage } from '@/types/intent';
+import type { AppLanguage } from '../../types/intent';
 
 export const SPEECH_LOCALES: Record<AppLanguage, string> = {
   bn: 'bn-IN',

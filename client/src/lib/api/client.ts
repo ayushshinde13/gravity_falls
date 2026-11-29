@@ -1,4 +1,14 @@
-import { env } from '@/config/env';
+import { env } from '../../config/env';
+
+export class ApiHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+  }
+}
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const baseUrl = env.apiUrl.replace(/\/+$/, '');
@@ -22,7 +32,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
     } catch {
       // ignore
     }
-    throw new Error(errMsg);
+    throw new ApiHttpError(res.status, errMsg);
   }
 
   return (await res.json()) as T;

@@ -1,4 +1,144 @@
-import type { AppLanguage, AssistantPhase, HistoryItem, TaskDetails } from '@/types/intent';
+import type { UnderstandResponse } from '../types/api';
+import type { AppLanguage, AssistantPhase, HistoryItem, TaskDetails } from '../types/intent';
+
+export type UnderstandDecision =
+  | { action: 'emergency'; language: AppLanguage }
+  | { action: 'confirm' }
+  | { action: 'cancel' }
+  | { action: 'reprompt_confirmation'; language: AppLanguage; replyText: string }
+  | {
+      action: 'clarify';
+      language: AppLanguage;
+      details: TaskDetails;
+      missingField: string;
+      replyText: string;
+    }
+  | {
+      action: 'confirm_prompt';
+      language: AppLanguage;
+      details: TaskDetails;
+      replyText: string;
+    }
+  | { action: 'unknown'; language: AppLanguage; replyText: string };
+
+function getConfirmationReprompt(lang: AppLanguage): string {
+  if (lang === 'bn') {
+    return 'Bujhte parini. Confirm korte Haan bolun ba batil korte Na bolun.';
+  }
+  if (lang === 'hi') {
+    return 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.';
+  }
+  return "I didn't catch that. Please say yes to confirm or no to cancel.";
+}
+
+function getEmergencyReprompt(lang: AppLanguage): string {
+  if (lang === 'bn') {
+    return 'Bujhte parini. Emergency alert pathate Haan bolun ba batil korte Na bolun.';
+  }
+  if (lang === 'hi') {
+    return 'Samajh nahi aaya. Emergency alert bhejne ke liye Haan ya radd karne ke liye Na bolein.';
+  }
+  return "I didn't catch that. Please say yes to send the emergency alert or no to cancel.";
+}
+
+export function resolveUnderstandDecision(
+  phase: AssistantPhase,
+  result: UnderstandResponse,
+  options?: { explicitNo?: boolean; hasExplicitNo?: boolean }
+): UnderstandDecision {
+  if (phase === 'emergency') {
+    if (options?.explicitNo) {
+      return { action: 'cancel' };
+    }
+    return {
+      action: 'reprompt_confirmation',
+      language: result.language,
+      replyText: getEmergencyReprompt(result.language),
+    };
+  }
+
+  if (result.triggerEmergency || result.task === 'send_sos') {
+    return { action: 'emergency', language: result.language };
+  }
+
+  if (phase === 'confirmation') {
+    if (result.task === 'unknown') {
+      if (options?.explicitNo) {
+        return { action: 'cancel' };
+      }
+      return {
+        action: 'reprompt_confirmation',
+        language: result.language,
+        replyText: getConfirmationReprompt(result.language),
+      };
+    }
+
+    if (result.missingField && result.details) {
+      return {
+        action: 'clarify',
+        language: result.language,
+        details: result.details,
+        missingField: result.missingField,
+        replyText: result.replyText,
+      };
+    }
+
+    if (!result.needsConfirmation && !result.missingField && result.details) {
+      if (options?.hasExplicitNo) {
+        return {
+          action: 'reprompt_confirmation',
+          language: result.language,
+          replyText: getConfirmationReprompt(result.language),
+        };
+      }
+      return { action: 'confirm' };
+    }
+
+    if (result.details) {
+      return {
+        action: 'confirm_prompt',
+        language: result.language,
+        details: result.details,
+        replyText: result.replyText,
+      };
+    }
+
+    if (options?.explicitNo) {
+      return { action: 'cancel' };
+    }
+
+    return {
+      action: 'reprompt_confirmation',
+      language: result.language,
+      replyText: getConfirmationReprompt(result.language),
+    };
+  }
+
+  if (result.task === 'unknown' || !result.details) {
+    return {
+      action: 'unknown',
+      language: result.language,
+      replyText: result.replyText,
+    };
+  }
+
+  if (result.missingField) {
+    return {
+      action: 'clarify',
+      language: result.language,
+      details: result.details,
+      missingField: result.missingField,
+      replyText: result.replyText,
+    };
+  }
+
+  return {
+    action: 'confirm_prompt',
+    language: result.language,
+    details: result.details,
+    replyText: result.replyText,
+  };
+}
 
 export interface AssistantState {
   phase: AssistantPhase;
@@ -11,7 +151,6 @@ export interface AssistantState {
   failureCount: number;
   showTapFallback: boolean;
   silenceAsked: boolean;
-  emergencySeconds: number;
   history: HistoryItem[];
 }
 
@@ -43,9 +182,7 @@ export type AssistantAction =
       language: AppLanguage;
       details: TaskDetails;
       replyText: string;
-      seconds: number;
     }
-  | { type: 'TICK_EMERGENCY'; seconds: number }
   | { type: 'SET_UNKNOWN'; language: AppLanguage; replyText: string }
   | { type: 'RECORD_FAILURE'; replyText: string; showFallback: boolean }
   | { type: 'RECORD_SILENCE'; replyText: string }
@@ -66,7 +203,6 @@ export const initialAssistantState: AssistantState = {
   failureCount: 0,
   showTapFallback: false,
   silenceAsked: false,
-  emergencySeconds: 5,
   history: [],
 };
 
@@ -130,13 +266,7 @@ export function assistantReducer(state: AssistantState, action: AssistantAction)
         replyLanguage: action.language,
         details: action.details,
         replyText: action.replyText,
-        emergencySeconds: action.seconds,
         missingField: null,
-      };
-    case 'TICK_EMERGENCY':
-      return {
-        ...state,
-        emergencySeconds: action.seconds,
       };
     case 'SET_UNKNOWN':
       return {

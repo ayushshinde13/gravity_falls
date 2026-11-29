@@ -1,4 +1,5 @@
-import type { SavedContact, SavedEssential } from '@/types/intent';
+import type { SavedContact, SavedEssential } from '../../types/intent';
+import { normalizeSpeechText } from './yesNo';
 
 function levenshtein(a: string, b: string): number {
   const m = a.length;
@@ -15,24 +16,40 @@ function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function fuzzyMatchContact(text: string, contacts: SavedContact[]): SavedContact | null {
-  const lower = text.toLowerCase();
+  const norm = normalizeSpeechText(text);
+  if (!norm) return null;
+
   for (const contact of contacts) {
-    if (lower.includes(contact.name.toLowerCase())) return contact;
-    for (const alias of contact.aliases) {
-      if (lower.includes(alias.toLowerCase())) return contact;
+    const candidates = [contact.name, contact.relation, ...contact.aliases]
+      .map((c) => normalizeSpeechText(c))
+      .filter(Boolean);
+
+    for (const candidate of candidates) {
+      const boundaryRegex = new RegExp(`(?:^|\\s)${escapeRegExp(candidate)}(?:$|\\s)`);
+      if (norm === candidate || boundaryRegex.test(norm)) {
+        return contact;
+      }
     }
   }
 
-  const words = lower.replace(/[.,!?;:'"()\-–—।]/g, ' ').split(/\s+/).filter(Boolean);
+  const words = norm.split(' ').filter(Boolean);
   let best: { contact: SavedContact; score: number } | null = null;
   for (const word of words) {
-    if (word.length < 3) continue;
+    if (word.length < 4) continue;
     for (const contact of contacts) {
-      const candidates = [contact.name.toLowerCase(), ...contact.aliases.map((a) => a.toLowerCase())];
+      const candidates = [contact.name, ...contact.aliases]
+        .map((c) => normalizeSpeechText(c))
+        .filter((c) => c.length >= 4 && !c.includes(' '));
+
       for (const candidate of candidates) {
+        const maxDist = Math.min(word.length, candidate.length) >= 5 ? 2 : 1;
         const dist = levenshtein(word, candidate);
-        if (dist <= 2 && (!best || dist < best.score)) {
+        if (dist <= maxDist && (!best || dist < best.score)) {
           best = { contact, score: dist };
         }
       }
@@ -42,8 +59,15 @@ export function fuzzyMatchContact(text: string, contacts: SavedContact[]): Saved
 }
 
 export function fuzzyMatchEssentials(text: string, essentials: SavedEssential[]): SavedEssential[] {
-  const lower = text.toLowerCase();
+  const norm = normalizeSpeechText(text);
+  if (!norm) return [];
+  const tokens = new Set(norm.split(' ').filter(Boolean));
   return essentials.filter((item) =>
-    item.aliases.some((alias) => lower.includes(alias.toLowerCase()))
+    item.aliases.some((alias) => {
+      const a = normalizeSpeechText(alias);
+      if (!a) return false;
+      if (tokens.has(a)) return true;
+      return a.length >= 3 && new RegExp(`(?:^|\\s)${escapeRegExp(a)}(?:$|\\s)`).test(norm);
+    })
   );
 }

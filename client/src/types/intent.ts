@@ -40,6 +40,7 @@ export interface CallDetails {
 export interface ReminderDetails {
   medicine: string;
   time: string;
+  repeat?: string;
 }
 
 export interface OrderDetails {
@@ -73,6 +74,7 @@ export interface SavedContact {
 export interface SavedEssential {
   id: string;
   label: string;
+  category?: string;
   price: number;
   aliases: string[];
 }

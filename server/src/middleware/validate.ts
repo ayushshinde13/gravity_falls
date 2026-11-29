@@ -1,11 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
-import { AnyZodObject, ZodError } from 'zod';
+import { ZodError, ZodTypeAny } from 'zod';
 import { ApiError } from '../utils/ApiError.js';
 
-export const validate = (schema: AnyZodObject) => {
+type ValidationTarget = 'body' | 'params' | 'query';
+
+export const validate = (schema: ZodTypeAny, target: ValidationTarget = 'body') => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      req.body = await schema.parseAsync(req.body);
+      const parsed = await schema.parseAsync(req[target]);
+      (req as unknown as Record<ValidationTarget, unknown>)[target] = parsed;
       next();
     } catch (err) {
       if (err instanceof ZodError) {
@@ -16,3 +19,5 @@ export const validate = (schema: AnyZodObject) => {
     }
   };
 };
+
+export const validateParams = (schema: ZodTypeAny) => validate(schema, 'params');

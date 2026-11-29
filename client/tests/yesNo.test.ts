@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExplicitYes, isExplicitNo, checkAlternativesYesNo } from '../src/lib/speech/yesNo.js';
+import {
+  isExplicitYes,
+  isExplicitNo,
+  isPureExplicitNo,
+  checkAlternativesYesNo,
+} from '../src/lib/speech/yesNo.js';
 
 describe('yesNo helpers', () => {
   it('correctly matches yes words across Roman, Bengali, and Devanagari scripts', () => {
@@ -81,6 +86,26 @@ describe('yesNo helpers', () => {
   it('evaluates all alternatives correctly', () => {
     assert.equal(checkAlternativesYesNo(['kothay jabo', 'thik ache', 'unknown']), 'yes');
     assert.equal(checkAlternativesYesNo(['kichu na', 'বাতিল', 'something']), 'no');
+    assert.equal(checkAlternativesYesNo(['okay, cancel']), 'no');
+    assert.equal(checkAlternativesYesNo(['theek hai, nahi chahiye']), 'no');
     assert.equal(checkAlternativesYesNo(['howrah station', 'gariahat']), null);
+  });
+
+  it('recognizes "not now", "no, not now", and polite mixed cancellations while rejecting corrections', () => {
+    assert.equal(isExplicitNo('not now'), true);
+    assert.equal(isExplicitYes('not now'), false);
+    assert.equal(isPureExplicitNo('not now'), true);
+    assert.equal(isPureExplicitNo('no, not now'), true);
+
+    assert.equal(isPureExplicitNo('okay, cancel'), true);
+    assert.equal(isPureExplicitNo('ok cancel it'), true);
+    assert.equal(isPureExplicitNo('yes, cancel it'), true);
+    assert.equal(isPureExplicitNo('theek hai, nahi chahiye'), true);
+    assert.equal(isPureExplicitNo('thik ache, lagbe na'), true);
+
+    assert.equal(isPureExplicitNo('no, make it AC'), false);
+    assert.equal(isPureExplicitNo('no, change drop to Airport'), false);
+    assert.equal(isPureExplicitNo('no, call Dr. Sen'), false);
+    assert.equal(isPureExplicitNo('nahi, Rahul ko call karo'), false);
   });
 });

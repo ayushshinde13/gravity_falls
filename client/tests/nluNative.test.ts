@@ -27,4 +27,15 @@ describe('NLU Native Script & Keyword Dictionary', () => {
     assert.equal(resHi.task, 'send_sos');
     assert.equal(resHi.triggerEmergency, true);
   });
+
+  it('resolves Call Rahul with aligned phone mask and requires confirmation', () => {
+    const res = evaluateUtterance('Call Rahul', 'en', null, null, false);
+    assert.equal(res.task, 'call_contact');
+    assert.equal(res.needsConfirmation, true);
+    assert.equal(res.details?.task, 'call_contact');
+    if (res.details?.task === 'call_contact') {
+      assert.equal(res.details.data.contactName, 'Rahul');
+      assert.equal(res.details.data.phoneMask, '+91 98310 •••45');
+    }
+  });
 });

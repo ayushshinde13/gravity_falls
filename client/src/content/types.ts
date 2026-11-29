@@ -86,7 +86,6 @@ export interface SiteContent {
         label: string;
         title: string;
         subtitle: string;
-        countdownPrefix: string;
         cancel: string;
       };
     };
@@ -154,8 +153,6 @@ export interface SiteContent {
     unsupportedRequestReply: string;
     fallbackHeading: string;
     emergencyTitle: string;
-    emergencySendingIn: string;
-    emergencySeconds: string;
     emergencySent: string;
     emergencyCancelled: string;
     cancelledReply: string;

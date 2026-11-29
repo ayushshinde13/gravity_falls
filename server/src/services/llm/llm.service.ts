@@ -2,28 +2,92 @@ import { env } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { SYSTEM_PROMPT } from './prompt.js';
 import { LlmUnderstandOutput, LlmUnderstandOutputSchema } from './schema.js';
-import { keywordFallback } from './keywordFallback.js';
+import {
+  FallbackContact,
+  FallbackFavourite,
+  MultiTurnContext,
+  isExplicitNo,
+  isExplicitYes,
+  keywordFallback,
+} from './keywordFallback.js';
 
-interface UnderstandOptions {
+export interface UnderstandOptions {
   transcript: string;
   language?: 'bn' | 'hi' | 'en';
   userHome?: string;
   userConsumerId?: string;
+  contacts?: FallbackContact[];
+  favourites?: FallbackFavourite[];
+  multiTurn?: MultiTurnContext;
+}
+
+function buildUserContextPrompt(options: UnderstandOptions): string {
+  const parts = [
+    `User Utterance: "${options.transcript}"`,
+    `User Home: "${options.userHome || 'Gariahat, Kolkata'}"`,
+    `User CESC ID: "${options.userConsumerId || 'CESC-700019'}"`,
+  ];
+
+  if (options.contacts && options.contacts.length > 0) {
+    parts.push(
+      `Saved Contacts: ${JSON.stringify(
+        options.contacts.map((c) => ({
+          name: c.name,
+          relation: c.relation,
+          aliases: c.aliases,
+        }))
+      )}`
+    );
+  }
+
+  if (options.favourites && options.favourites.length > 0) {
+    parts.push(
+      `Saved Favourites: ${JSON.stringify(
+        options.favourites.map((f) => ({
+          label: f.label,
+          price: f.price,
+          aliases: f.aliases,
+        }))
+      )}`
+    );
+  }
+
+  if (options.multiTurn?.existingTask) {
+    parts.push(
+      `Multi-Turn State: ${JSON.stringify({
+        existingTask: options.multiTurn.existingTask,
+        existingSlots: options.multiTurn.existingSlots || {},
+        missingField: options.multiTurn.missingField ?? null,
+        inConfirmationPhase: Boolean(options.multiTurn.inConfirmationPhase),
+      })}`
+    );
+  }
+
+  return parts.join('\n');
 }
 
 export async function understandUtterance(options: UnderstandOptions): Promise<LlmUnderstandOutput> {
-  const { transcript, language = 'bn', userHome, userConsumerId } = options;
-  const context = { userHome, userConsumerId };
+  const {
+    transcript,
+    language = 'bn',
+    userHome,
+    userConsumerId,
+    contacts,
+    favourites,
+    multiTurn,
+  } = options;
+  const context = { userHome, userConsumerId, contacts, favourites, multiTurn };
 
   if (env.LLM_PROVIDER === 'mock') {
     const res = keywordFallback(transcript, language, context);
     return { ...res, decisionSource: 'keywordFallback' };
   }
 
-  // If real provider is configured (e.g. Gemini / OpenAI / Anthropics):
+  // If real provider is configured (e.g. Gemini / OpenAI / Groq):
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000); // 4 second timeout
+    const userPrompt = buildUserContextPrompt(options);
 
     let rawOutput = '';
 
@@ -41,13 +105,10 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: env.LLM_MODEL,
+          model: env.LLM_MODEL.trim(),
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
-            {
-              role: 'user',
-              content: `User Utterance: "${transcript}"\nUser Home: "${userHome || 'Gariahat, Kolkata'}"\nUser CESC ID: "${userConsumerId || 'CESC-700019'}"`,
-            },
+            { role: 'user', content: userPrompt },
           ],
           response_format: { type: 'json_object' },
           temperature: 0.1,
@@ -61,16 +122,20 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
       const data = (await res.json()) as any;
       rawOutput = data?.choices?.[0]?.message?.content || '';
     } else if (env.LLM_PROVIDER === 'gemini') {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${env.LLM_MODEL}:generateContent?key=${env.LLM_API_KEY}`;
+      const model = encodeURIComponent(env.LLM_MODEL.trim());
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': env.LLM_API_KEY.trim(),
+        },
         signal: controller.signal,
         body: JSON.stringify({
           contents: [
             {
               role: 'user',
-              parts: [{ text: `${SYSTEM_PROMPT}\n\nUser Utterance: "${transcript}"\nUser Home: "${userHome || 'Gariahat, Kolkata'}"\nUser CESC ID: "${userConsumerId || 'CESC-700019'}"` }],
+              parts: [{ text: `${SYSTEM_PROMPT}\n\n${userPrompt}` }],
             },
           ],
           generationConfig: { responseMimeType: 'application/json' },
@@ -81,7 +146,6 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
       const data = (await res.json()) as any;
       rawOutput = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else {
-      // Generic fallback
       clearTimeout(timeout);
       const res = keywordFallback(transcript, language, context);
       return { ...res, decisionSource: 'keywordFallback' };
@@ -89,6 +153,33 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
 
     const parsedJson = JSON.parse(rawOutput.replace(/```json|```/g, '').trim());
     const validated = LlmUnderstandOutputSchema.parse(parsedJson);
+
+    const explicitYesOnly = isExplicitYes(transcript) && !isExplicitNo(transcript);
+    const explicitNo = isExplicitNo(transcript);
+
+    // Post-LLM safety guard: during confirmation phase, unclear speech must NOT silently drop to unknown or auto-confirm,
+    // and mixed yes+no or explicit-no utterances must NEVER auto-confirm.
+    if (
+      multiTurn?.inConfirmationPhase &&
+      multiTurn.existingTask &&
+      !explicitYesOnly &&
+      ((!explicitNo && validated.task === 'unknown') ||
+        (validated.task !== 'unknown' && !validated.needsConfirmation))
+    ) {
+      const isUnknownTask = validated.task === 'unknown';
+      return {
+        language: validated.language,
+        task: isUnknownTask ? multiTurn.existingTask : validated.task,
+        slots: isUnknownTask ? multiTurn.existingSlots || {} : validated.slots,
+        missingField: null,
+        replyText:
+          validated.replyText ||
+          "I didn't catch that. Please say yes to confirm or no to cancel.",
+        needsConfirmation: true,
+        decisionSource: 'llm',
+      };
+    }
+
     return { ...validated, decisionSource: 'llm' };
   } catch (err) {
     logger.warn('LLM call failed or timed out, using keywordFallback:', err);

@@ -7,11 +7,14 @@ let isConnected = false;
 export async function connectDB(): Promise<void> {
   if (isConnected) return;
   try {
-    const conn = await mongoose.connect(env.MONGODB_URI);
+    const conn = await mongoose.connect(env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000,
+    });
     isConnected = true;
     logger.info(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     logger.error('Failed to connect to MongoDB:', error);
+    throw error;
   }
 }
 

@@ -13,24 +13,79 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useSpeechRecognition, type MicPermissionState } from '@/hooks/useSpeechRecognition';
 import { useSpeechSynthesis, type VoiceInventory } from '@/hooks/useSpeechSynthesis';
-import { isExplicitNo, isExplicitYes, checkAlternativesYesNo } from '@/lib/speech/yesNo';
+import { isExplicitNo, isPureExplicitNo } from '@/lib/speech/yesNo';
 import type { SpeechEngineName, SpeechError } from '@/lib/speech/engines';
 import {
   DEMO_CONTACTS,
+  DEMO_ESSENTIALS,
   MAX_VOICE_FAILURES,
 } from '@/lib/constants';
 import { formatReadbackReply } from '@/lib/speech/nlu';
 import { understandUtterance } from '@/lib/api/understand';
-import { confirmPendingAction, cancelPendingAction } from '@/lib/api/actions';
+import {
+  createPendingAction,
+  confirmPendingAction,
+  cancelPendingAction,
+  isServerActionId,
+} from '@/lib/api/actions';
+import { getContacts } from '@/lib/api/contacts';
+import { getFavourites } from '@/lib/api/favourites';
 import { getHistory, deleteHistory } from '@/lib/api/history';
+import { getMeLive, updateMe } from '@/lib/api/users';
 import { getNextRetryLocale } from '@/lib/speech/retryStrategy';
 import { formatTimeNow, makeId } from '@/lib/utils';
 import {
   assistantReducer,
   initialAssistantState,
+  resolveUnderstandDecision,
   type AssistantState,
 } from './assistantMachine';
-import type { AppLanguage, TaskDetails, TaskId } from '@/types/intent';
+import {
+  cancelPendingTaskFlow,
+  confirmPendingTaskFlow,
+  createPendingActionRefs,
+  getConfirmationFastPath,
+  queuePendingActionCreate,
+  resetPendingActionRefs,
+} from './pendingActionCoordinator';
+import type { UserProfile } from '@/types/api';
+import type {
+  AppLanguage,
+  SavedContact,
+  SavedEssential,
+  TaskDetails,
+  TaskId,
+} from '@/types/intent';
+
+const DEFAULT_USER_PROFILE: UserProfile = {
+  _id: 'demo_user_kolkata',
+  name: 'Demo User (Gariahat)',
+  preferredLanguage: 'bn',
+  homeAddress: 'Gariahat, Kolkata',
+  cescConsumerId: 'CESC-700019',
+  voiceRate: 0.86,
+};
+
+function localizeRelation(relation: string, lang: AppLanguage): string {
+  const normalized = relation.trim().toLowerCase();
+  if (normalized === 'daughter') {
+    return lang === 'bn' ? 'মেয়ে' : lang === 'hi' ? 'बेटी' : 'Daughter';
+  }
+  if (normalized === 'son') {
+    return lang === 'bn' ? 'ছেলে' : lang === 'hi' ? 'बेटा' : 'Son';
+  }
+  if (normalized.includes('doctor')) {
+    return lang === 'bn'
+      ? 'প্রতিবেশী ও পারিবারিক ডাক্তার'
+      : lang === 'hi'
+        ? 'पड़ोसी और पारिवारिक डॉक्टर'
+        : relation;
+  }
+  if (normalized === 'niece') {
+    return lang === 'bn' ? 'ভাইজি' : lang === 'hi' ? 'भतीजी' : 'Niece';
+  }
+  return relation;
+}
 
 interface AssistantContextValue {
   state: AssistantState;
@@ -44,6 +99,11 @@ interface AssistantContextValue {
   confidence: number;
   lastError: SpeechError | null;
   lastAnswerPath: string;
+  userProfile: UserProfile;
+  contacts: SavedContact[];
+  essentials: SavedEssential[];
+  updateUserProfile: (updates: Partial<UserProfile>) => Promise<UserProfile>;
+  refreshProfileData: () => Promise<void>;
   getVoiceInventory: () => VoiceInventory;
   toggleMic: () => void;
   submitUtterance: (text: string) => void;
@@ -77,51 +137,134 @@ function summarizeTask(details: TaskDetails | null): string {
 }
 
 export function AssistantProvider({ children }: { children: React.ReactNode }) {
-  const { language, content } = useLanguage();
+  const { language, setLanguage, content } = useLanguage();
   const [state, dispatch] = useReducer(assistantReducer, {
     ...initialAssistantState,
     replyLanguage: language,
   });
   const [engineNotice, setEngineNotice] = useState<string | null>(null);
   const [lastAnswerPath, setLastAnswerPath] = useState<string>('Wispr Flow');
+  const [userProfile, setUserProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const [contacts, setContacts] = useState<SavedContact[]>(DEMO_CONTACTS);
+  const [essentials, setEssentials] = useState<SavedEssential[]>(DEMO_ESSENTIALS);
+
   const { isSpeaking, speak, cancelSpeech, getVoiceInventory } = useSpeechSynthesis({
-    voiceRate: 0.85,
+    voiceRate: userProfile.voiceRate,
   });
   const { fetchLocation } = useGeolocation();
 
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const thinkingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bestCandidateRef = useRef<{ text: string; confidence: number } | null>(null);
   const retryCountRef = useRef(0);
-  const pendingActionIdRef = useRef<string | null>(null);
+  const pendingRefs = useRef(createPendingActionRefs());
+  const localProfileModifiedRef = useRef(false);
+  const hasLoadedLiveProfileRef = useRef(false);
 
-  // Load history from API on mount
+  const refreshProfileData = useCallback(async () => {
+    const [meRes, contactsRes, favRes] = await Promise.allSettled([
+      getMeLive(),
+      getContacts(),
+      getFavourites(),
+    ]);
+
+    if (meRes.status === 'fulfilled' && meRes.value) {
+      const { profile, isFallback } = meRes.value;
+      if (!isFallback && !localProfileModifiedRef.current) {
+        hasLoadedLiveProfileRef.current = true;
+        setUserProfile(profile);
+        try {
+          const savedLang =
+            typeof window !== 'undefined' ? window.localStorage.getItem('sahayak_ui_language') : null;
+          if (!savedLang && profile.preferredLanguage) {
+            setLanguage(profile.preferredLanguage);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      } else if (
+        isFallback &&
+        !localProfileModifiedRef.current &&
+        !hasLoadedLiveProfileRef.current
+      ) {
+        try {
+          const savedLang =
+            typeof window !== 'undefined' ? window.localStorage.getItem('sahayak_ui_language') : null;
+          if (!savedLang && profile.preferredLanguage) {
+            setLanguage(profile.preferredLanguage);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+
+    if (contactsRes.status === 'fulfilled' && contactsRes.value.length > 0) {
+      setContacts(contactsRes.value);
+    }
+
+    if (favRes.status === 'fulfilled' && favRes.value.length > 0) {
+      setEssentials(favRes.value);
+    }
+  }, [setLanguage]);
+
+  const updateUserProfile = useCallback(
+    async (updates: Partial<UserProfile>): Promise<UserProfile> => {
+      try {
+        const updated = await updateMe(updates);
+        localProfileModifiedRef.current = false;
+        hasLoadedLiveProfileRef.current = true;
+        setUserProfile(updated);
+        return updated;
+      } catch {
+        localProfileModifiedRef.current = true;
+        let merged: UserProfile = { ...userProfile, ...updates };
+        setUserProfile((prev) => {
+          merged = { ...prev, ...updates };
+          return merged;
+        });
+        return merged;
+      }
+    },
+    [userProfile]
+  );
+
+  // Load history, profile settings, contacts, and favourites on mount
   useEffect(() => {
     getHistory().then((items) => {
       if (items && items.length > 0) {
         dispatch({ type: 'SET_HISTORY', items });
       }
     });
-  }, []);
+    void refreshProfileData();
+  }, [refreshProfileData]);
 
-  useEffect(() => {
-    const timer = thinkingTimerRef.current;
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
+  const queueServerPendingAction = useCallback(
+    (task: TaskId, slots: Record<string, unknown>, readbackText: string, lang: AppLanguage) => {
+      void queuePendingActionCreate(pendingRefs.current, () =>
+        createPendingAction({
+          task,
+          slots,
+          readbackText,
+          language: lang,
+        })
+      );
+    },
+    []
+  );
 
   const startEmergencyFlow = useCallback(
-    async (lang: AppLanguage) => {
+    async (lang: AppLanguage, options?: { createServerAction?: boolean }) => {
       const geo = await fetchLocation();
+      const emergencyNames = contacts.filter((c) => c.isEmergency).map((c) => c.name);
+      const contactsNotified = emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sen'];
       const sosDetails: TaskDetails = {
         task: 'send_sos',
         data: {
-          locationLabel: geo.label,
+          locationLabel: geo.coordinates ? geo.label : userProfile.homeAddress || geo.label,
           coordinates: geo.coordinates,
-          contactsNotified: ['Rahul', 'Neighbour (Dr. Sen)'],
+          contactsNotified,
         },
       };
 
@@ -132,189 +275,240 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
             ? 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.'
             : 'Send help alert to Rahul and your neighbour now? Say yes.';
 
+      if (options?.createServerAction !== false) {
+        queueServerPendingAction(
+          'send_sos',
+          sosDetails.data as Record<string, unknown>,
+          startReply,
+          lang
+        );
+      }
+
       dispatch({
         type: 'START_EMERGENCY',
         language: lang,
         details: sosDetails,
         replyText: startReply,
-        seconds: 0,
       });
       speak(startReply, lang);
     },
-    [fetchLocation, speak]
+    [contacts, fetchLocation, queueServerPendingAction, speak, userProfile.homeAddress]
   );
 
   const confirmCurrentTask = useCallback(async () => {
     const current = stateRef.current;
-    if (!current.details) return;
-    const lang = current.replyLanguage;
-    const isSos = current.details.task === 'send_sos';
-    const actionId = pendingActionIdRef.current || `action-${Date.now()}`;
-    const initialSummary = summarizeTask(current.details);
-
-    let finalSummary = initialSummary;
-    try {
-      const res = await confirmPendingAction(actionId, initialSummary, lang);
-      if (res?.summary) finalSummary = res.summary;
-    } catch {
-      // Offline fallback already returns cleanly
-    }
-    pendingActionIdRef.current = null;
-
-    const doneWord = isSos
-      ? lang === 'bn'
-        ? 'Hoye geche. Emergency alert pathano hoyeche.'
-        : lang === 'hi'
-          ? 'Ho gaya. Emergency alert bhej diya gaya hai.'
-          : 'Done. Emergency alert has been sent.'
-      : lang === 'bn'
-        ? 'Hoye geche!'
-        : lang === 'hi'
-          ? 'Ho gaya!'
-          : 'Done!';
-    dispatch({
-      type: 'SET_DONE',
-      language: lang,
-      replyText: doneWord,
-      historyItem: {
-        id: makeId(),
-        task: current.details.task,
-        summary: finalSummary,
-        timestamp: formatTimeNow(lang),
-        status: 'completed',
-      },
-    });
-    speak(doneWord, lang);
+    await confirmPendingTaskFlow(
+      pendingRefs.current,
+      { details: current.details, replyLanguage: current.replyLanguage },
+      {
+        confirmPendingAction,
+        summarizeTask,
+        formatTimeNow,
+        makeId,
+        dispatch,
+        speak,
+      }
+    );
   }, [speak]);
 
   const cancelCurrentTask = useCallback(async () => {
-    cancelSpeech();
     const current = stateRef.current;
-    const lang = current.replyLanguage;
-    const actionId = pendingActionIdRef.current;
-    if (actionId) {
-      void cancelPendingAction(actionId);
-      pendingActionIdRef.current = null;
-    }
-    const msg =
-      current.phase === 'emergency'
-        ? content.demo.emergencyCancelled
-        : content.demo.cancelledReply;
-
-    dispatch({
-      type: 'CANCEL_TASK',
-      replyText: msg,
-      historyItem: current.details
-        ? {
-            id: makeId(),
-            task: current.details.task,
-            summary: summarizeTask(current.details),
-            timestamp: formatTimeNow(lang),
-            status: 'cancelled',
-          }
-        : undefined,
-    });
-    speak(msg, lang);
+    await cancelPendingTaskFlow(
+      pendingRefs.current,
+      {
+        phase: current.phase,
+        details: current.details,
+        replyLanguage: current.replyLanguage,
+      },
+      {
+        cancelledReply: content.demo.cancelledReply,
+        emergencyCancelled: content.demo.emergencyCancelled,
+      },
+      {
+        cancelSpeech,
+        cancelPendingAction,
+        summarizeTask,
+        formatTimeNow,
+        makeId,
+        dispatch,
+        speak,
+      }
+    );
   }, [cancelSpeech, content.demo.cancelledReply, content.demo.emergencyCancelled, speak]);
 
   const processUtterance = useCallback(
-    async (text: string, alternatives: string[] = [], confidence = 0) => {
+    async (text: string, alternatives: string[] = []) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       const current = stateRef.current;
 
+      setEngineNotice(null);
       bestCandidateRef.current = null;
       retryCountRef.current = 0;
+
+      // Fast-path explicit Yes or pure No during confirmation/emergency
+      // BEFORE invalidating actionEpoch or clearing pendingCreatePromise.
+      const fastPath = getConfirmationFastPath(current.phase, trimmed, alternatives);
+      if (fastPath === 'confirm') {
+        if (pendingRefs.current.confirmingEpoch !== pendingRefs.current.actionEpoch) {
+          dispatch({ type: 'START_THINKING', transcript: trimmed });
+          void confirmCurrentTask();
+        }
+        return;
+      }
+      if (fastPath === 'cancel') {
+        dispatch({ type: 'START_THINKING', transcript: trimmed });
+        void cancelCurrentTask();
+        return;
+      }
+
+      const isConfirmationLike =
+        current.phase === 'confirmation' || current.phase === 'emergency';
+      if (!isConfirmationLike) {
+        pendingRefs.current.actionEpoch += 1;
+        pendingRefs.current.pendingCreatePromise = null;
+        pendingRefs.current.pendingCreateError = null;
+      }
+      const utteranceEpoch = pendingRefs.current.actionEpoch;
+
       dispatch({ type: 'START_THINKING', transcript: trimmed });
-
-      // Check all alternatives for affirmative or negative response during confirmation/emergency
-      const candidateList = alternatives.length > 0 ? alternatives : [trimmed];
-      const altDecision = checkAlternativesYesNo(candidateList);
-
-      if (current.phase === 'emergency') {
-        if (altDecision === 'yes' || isExplicitYes(trimmed)) {
-          void confirmCurrentTask();
-          return;
-        }
-        if (altDecision === 'no' || isExplicitNo(trimmed)) {
-          void cancelCurrentTask();
-          return;
-        }
-      }
-
-      if (current.phase === 'confirmation') {
-        if (altDecision === 'yes' || isExplicitYes(trimmed)) {
-          void confirmCurrentTask();
-          return;
-        }
-        if (altDecision === 'no' || isExplicitNo(trimmed)) {
-          void cancelCurrentTask();
-          return;
-        }
-      }
 
       const result = await understandUtterance(
         trimmed,
         language,
         current.details,
         current.missingField,
-        current.phase === 'confirmation',
-        pendingActionIdRef.current
+        isConfirmationLike,
+        pendingRefs.current.pendingActionId,
+        {
+          contacts,
+          essentials,
+          homeAddress: userProfile.homeAddress,
+          consumerId: userProfile.cescConsumerId,
+        }
       );
 
-      setLastAnswerPath(result.task ? 'Server Understand Pipeline' : 'Local NLU Fallback');
-
-      if (result.pendingActionId) {
-        pendingActionIdRef.current = result.pendingActionId;
-      }
-
-      if (result.triggerEmergency || result.task === 'send_sos') {
-        void startEmergencyFlow(result.language);
+      if (pendingRefs.current.actionEpoch !== utteranceEpoch) {
         return;
       }
 
-      if (current.phase === 'confirmation' && !result.needsConfirmation) {
-        if (result.details) {
+      setLastAnswerPath(
+        result.source === 'offline'
+          ? 'Local NLU Fallback'
+          : result.decisionSource === 'llm'
+            ? 'Server LLM Pipeline'
+            : 'Server Understand Pipeline'
+      );
+
+      const explicitNo = isPureExplicitNo(trimmed);
+      const hasExplicitNo = isExplicitNo(trimmed);
+      const decision = resolveUnderstandDecision(current.phase, result, {
+        explicitNo,
+        hasExplicitNo,
+      });
+
+      if (isServerActionId(result.pendingActionId)) {
+        pendingRefs.current.actionEpoch += 1;
+        pendingRefs.current.pendingCreatePromise = null;
+        pendingRefs.current.pendingCreateError = null;
+        pendingRefs.current.pendingActionId = result.pendingActionId;
+      } else if (
+        result.pendingActionId &&
+        !pendingRefs.current.pendingActionId &&
+        !pendingRefs.current.pendingCreatePromise
+      ) {
+        pendingRefs.current.pendingActionId = result.pendingActionId;
+      } else if (decision.action === 'unknown') {
+        pendingRefs.current.actionEpoch += 1;
+        pendingRefs.current.pendingCreatePromise = null;
+        pendingRefs.current.pendingCreateError = null;
+        pendingRefs.current.pendingActionId = null;
+      }
+
+      switch (decision.action) {
+        case 'emergency':
+          void startEmergencyFlow(decision.language, {
+            createServerAction: !isServerActionId(result.pendingActionId),
+          });
+          return;
+        case 'confirm':
           void confirmCurrentTask();
-        } else {
+          return;
+        case 'cancel':
           void cancelCurrentTask();
-        }
-        return;
-      }
-
-      if (result.task === 'unknown') {
-        dispatch({
-          type: 'SET_UNKNOWN',
-          language: result.language,
-          replyText: result.replyText,
-        });
-        speak(result.replyText, result.language);
-        return;
-      }
-
-      if (result.missingField && result.details) {
-        dispatch({
-          type: 'SET_CLARIFYING',
-          language: result.language,
-          details: result.details,
-          missingField: result.missingField,
-          replyText: result.replyText,
-        });
-        speak(result.replyText, result.language);
-        return;
-      }
-
-      if (result.details && result.needsConfirmation) {
-        dispatch({
-          type: 'SET_CONFIRMATION',
-          language: result.language,
-          details: result.details,
-          replyText: result.replyText,
-        });
-        speak(result.replyText, result.language);
+          return;
+        case 'reprompt_confirmation':
+          if (current.phase === 'emergency' && current.details) {
+            dispatch({
+              type: 'START_EMERGENCY',
+              language: decision.language,
+              details: current.details,
+              replyText: decision.replyText,
+            });
+            speak(decision.replyText, decision.language);
+          } else if (current.details) {
+            dispatch({
+              type: 'SET_CONFIRMATION',
+              language: decision.language,
+              details: current.details,
+              replyText: decision.replyText,
+            });
+            speak(decision.replyText, decision.language);
+          } else {
+            pendingRefs.current.pendingActionId = null;
+            pendingRefs.current.pendingCreatePromise = null;
+            pendingRefs.current.pendingCreateError = null;
+            dispatch({
+              type: 'SET_UNKNOWN',
+              language: decision.language,
+              replyText: decision.replyText,
+            });
+            speak(decision.replyText, decision.language);
+          }
+          return;
+        case 'clarify':
+          dispatch({
+            type: 'SET_CLARIFYING',
+            language: decision.language,
+            details: decision.details,
+            missingField: decision.missingField,
+            replyText: decision.replyText,
+          });
+          speak(decision.replyText, decision.language);
+          return;
+        case 'confirm_prompt':
+          dispatch({
+            type: 'SET_CONFIRMATION',
+            language: decision.language,
+            details: decision.details,
+            replyText: decision.replyText,
+          });
+          speak(decision.replyText, decision.language);
+          return;
+        case 'unknown':
+          pendingRefs.current.pendingActionId = null;
+          pendingRefs.current.pendingCreatePromise = null;
+          pendingRefs.current.pendingCreateError = null;
+          dispatch({
+            type: 'SET_UNKNOWN',
+            language: decision.language,
+            replyText: decision.replyText,
+          });
+          speak(decision.replyText, decision.language);
+          return;
       }
     },
-    [cancelCurrentTask, confirmCurrentTask, language, speak, startEmergencyFlow]
+    [
+      cancelCurrentTask,
+      confirmCurrentTask,
+      contacts,
+      essentials,
+      language,
+      speak,
+      startEmergencyFlow,
+      userProfile.cescConsumerId,
+      userProfile.homeAddress,
+    ]
   );
 
   const startListeningRef = useRef<((loc?: string) => void) | null>(null);
@@ -403,6 +597,37 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     });
   }, [content.demo.micDeniedTapPrompt]);
 
+  const handleSpeechError = useCallback(
+    (err: SpeechError) => {
+      const notice =
+        err.type === 'token-error'
+          ? language === 'bn'
+            ? 'Voice service unavailable — please use the tap buttons below.'
+            : language === 'hi'
+              ? 'Voice service unavailable — neeche diye buttons ka upyog karein.'
+              : 'Voice service unavailable — please use the tap buttons below.'
+          : err.type === 'audio-capture' || err.type === 'unsupported'
+            ? language === 'bn'
+              ? 'Microphone unavailable — please use the tap buttons below.'
+              : language === 'hi'
+                ? 'Microphone uplabdh nahi hai — neeche diye buttons chunein.'
+                : 'Microphone unavailable — please use the tap buttons below.'
+            : language === 'bn'
+              ? 'Voice connection issue — please use the tap buttons below.'
+              : language === 'hi'
+                ? 'Voice connection samasya — neeche diye buttons chunein.'
+                : 'Voice connection issue — please use the tap buttons below.';
+
+      setEngineNotice(notice);
+      dispatch({
+        type: 'SHOW_FALLBACK',
+        replyText: notice,
+      });
+      speak(notice, language);
+    },
+    [language, speak]
+  );
+
   const {
     isListening,
     permission,
@@ -421,6 +646,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     onLowConfidence: handleLowConfidence,
     onSilence: handleSilence,
     onPermissionDenied: handlePermissionDenied,
+    onError: handleSpeechError,
   });
   startListeningRef.current = startListening;
 
@@ -432,6 +658,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       }
       return;
     }
+    setEngineNotice(null);
     cancelSpeech();
     dispatch({ type: 'START_LISTENING' });
     const locale =
@@ -443,16 +670,23 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
   const triggerTaskFromTap = useCallback(
     (taskId: TaskId) => {
+      setEngineNotice(null);
       cancelSpeech();
       if (taskId === 'send_sos') {
-        void startEmergencyFlow(language);
+        void startEmergencyFlow(language, { createServerAction: true });
         return;
       }
+
+      const primaryContact = contacts[0] ?? DEMO_CONTACTS[0];
+      const primaryEssential = essentials[0] ?? DEMO_ESSENTIALS[0];
+
       const presetMap: Record<Exclude<TaskId, 'send_sos'>, TaskDetails> = {
         book_cab: {
           task: 'book_cab',
           data: {
-            pickup: language === 'bn' ? 'বাড়ি' : language === 'hi' ? 'घर' : 'Home',
+            pickup:
+              userProfile.homeAddress ||
+              (language === 'bn' ? 'বাড়ি' : language === 'hi' ? 'घर' : 'Home'),
             drop: language === 'bn' ? 'হাওড়া স্টেশন' : language === 'hi' ? 'हावड़ा स्टेशन' : 'Station',
             ac: false,
             fareEstimate: 180,
@@ -462,7 +696,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
           task: 'pay_bill',
           data: {
             provider: 'CESC Limited (Kolkata)',
-            consumerId: 'CESC-700019',
+            consumerId: userProfile.cescConsumerId || 'CESC-700019',
             amount: 1420,
             dueDate:
               language === 'bn'
@@ -475,10 +709,9 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         call_contact: {
           task: 'call_contact',
           data: {
-            contactName: DEMO_CONTACTS[0].name,
-            relation:
-              language === 'bn' ? 'ছেলে' : language === 'hi' ? 'बेटा' : DEMO_CONTACTS[0].relation,
-            phoneMask: DEMO_CONTACTS[0].phoneMask,
+            contactName: primaryContact.name,
+            relation: localizeRelation(primaryContact.relation, language),
+            phoneMask: primaryContact.phoneMask,
           },
         },
         set_reminder: {
@@ -492,19 +725,19 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         order_items: {
           task: 'order_items',
           data: {
-            items: [
-              language === 'bn'
-                ? 'বিপি এবং সুগারের ওষুধ (৩০ দিনের স্ট্রিপ)'
-                : language === 'hi'
-                  ? 'बीपी और शुगर की दवाइयाँ (30-दिन की स्ट्रिप)'
-                  : 'BP & Sugar Medicines (30-day strip)',
-            ],
-            totalEstimate: 540,
+            items: [primaryEssential.label],
+            totalEstimate: primaryEssential.price,
           },
         },
       };
       const details = presetMap[taskId];
       const reply = formatReadbackReply(details, language);
+      queueServerPendingAction(
+        details.task,
+        details.data as Record<string, unknown>,
+        reply,
+        language
+      );
       dispatch({
         type: 'SET_CONFIRMATION',
         language,
@@ -513,10 +746,22 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       });
       speak(reply, language);
     },
-    [cancelSpeech, language, speak, startEmergencyFlow]
+    [
+      cancelSpeech,
+      contacts,
+      essentials,
+      language,
+      queueServerPendingAction,
+      speak,
+      startEmergencyFlow,
+      userProfile.cescConsumerId,
+      userProfile.homeAddress,
+    ]
   );
 
   const resetToHome = useCallback(() => {
+    setEngineNotice(null);
+    resetPendingActionRefs(pendingRefs.current);
     cancelSpeech();
     stopListening();
     dispatch({ type: 'RESET_HOME' });
@@ -541,6 +786,11 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         confidence,
         lastError,
         lastAnswerPath,
+        userProfile,
+        contacts,
+        essentials,
+        updateUserProfile,
+        refreshProfileData,
         getVoiceInventory,
         toggleMic,
         submitUtterance: processUtterance,

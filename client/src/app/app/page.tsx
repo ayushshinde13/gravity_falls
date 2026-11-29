@@ -1,13 +1,12 @@
 'use client';
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowLeft,
   Clock,
-  Mic,
   Settings,
   ShieldAlert,
 } from 'lucide-react';
@@ -24,7 +23,6 @@ import { HomeScreen } from '@/components/screens/HomeScreen';
 import { ListeningScreen } from '@/components/screens/ListeningScreen';
 import { PhoneFrame } from '@/components/screens/PhoneFrame';
 import { ThinkingScreen } from '@/components/screens/ThinkingScreen';
-import { Button } from '@/components/ui/Button';
 import { ListeningIndicator } from '@/components/voice/ListeningIndicator';
 import { MicButton } from '@/components/voice/MicButton';
 import { StatusBadge } from '@/components/voice/StatusBadge';
@@ -43,7 +41,6 @@ function VoiceDemoInner() {
     isSpeaking,
     micPermission,
     isSpeechSupported,
-    engine,
     engineNotice,
     alternatives,
     confidence,

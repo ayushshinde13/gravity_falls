@@ -15,9 +15,18 @@ import type {
   CallDetails,
   OrderDetails,
   ReminderDetails,
+  SavedContact,
+  SavedEssential,
   TaskDetails,
   TaskId,
-} from '@/types/intent';
+} from '../../types/intent';
+
+export interface NluContext {
+  contacts?: SavedContact[];
+  essentials?: SavedEssential[];
+  homeAddress?: string;
+  consumerId?: string;
+}
 
 export interface NluResult {
   language: AppLanguage;
@@ -280,14 +289,18 @@ export function evaluateUtterance(
   fallbackLang: AppLanguage,
   existingTask: TaskDetails | null,
   existingMissingField: string | null,
-  inConfirmationPhase: boolean
+  inConfirmationPhase: boolean,
+  context?: NluContext
 ): NluResult {
   const cleaned = stripWakeWord(rawText);
   const lang = detectMixedLanguage(cleaned || rawText, fallbackLang);
+  const contacts = context?.contacts && context.contacts.length > 0 ? context.contacts : DEMO_CONTACTS;
+  const essentials =
+    context?.essentials && context.essentials.length > 0 ? context.essentials : DEMO_ESSENTIALS;
 
   // Handle mid-confirmation corrections without cancelling
   if (inConfirmationPhase && existingTask) {
-    if (isExplicitYes(cleaned)) {
+    if (isExplicitYes(cleaned) && !isExplicitNo(cleaned)) {
       return {
         language: lang,
         task: existingTask.task,
@@ -299,7 +312,7 @@ export function evaluateUtterance(
     }
 
     // Check if user is correcting a detail instead of plain "Cancel" / "Na"
-    const updated = applyCorrection(existingTask, cleaned);
+    const updated = applyCorrection(existingTask, cleaned, contacts, essentials);
     if (updated) {
       return {
         language: lang,
@@ -314,7 +327,7 @@ export function evaluateUtterance(
     if (isExplicitNo(cleaned)) {
       return {
         language: lang,
-        task: existingTask.task,
+        task: 'unknown',
         details: null,
         missingField: null,
         replyText:
@@ -326,11 +339,26 @@ export function evaluateUtterance(
         needsConfirmation: false,
       };
     }
+
+    // Unclear speech during confirmation MUST preserve confirmation state and re-prompt
+    return {
+      language: lang,
+      task: existingTask.task,
+      details: existingTask,
+      missingField: null,
+      replyText:
+        lang === 'bn'
+          ? 'Bujhte parini. Confirm korte Haan bolun ba batil korte Na bolun.'
+          : lang === 'hi'
+            ? 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.'
+            : "I didn't catch that. Please say yes to confirm or no to cancel.",
+      needsConfirmation: true,
+    };
   }
 
   // Handle clarifying answer to one missing question
   if (existingTask && existingMissingField) {
-    const filled = fillMissingField(existingTask, existingMissingField, cleaned);
+    const filled = fillMissingField(existingTask, existingMissingField, cleaned, contacts, essentials);
     return finalizeTaskState(filled, lang);
   }
 
@@ -338,11 +366,12 @@ export function evaluateUtterance(
   const intent = detectIntent(cleaned);
 
   if (intent === 'send_sos') {
+    const emergencyNames = contacts.filter((c) => c.isEmergency).map((c) => c.name);
     const sosDetails: TaskDetails = {
       task: 'send_sos',
       data: {
-        locationLabel: 'Gariahat, Kolkata',
-        contactsNotified: DEMO_CONTACTS.filter((c) => c.isEmergency).map((c) => c.name),
+        locationLabel: context?.homeAddress || 'Gariahat, Kolkata',
+        contactsNotified: emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sen'],
       },
     };
     return {
@@ -360,7 +389,7 @@ export function evaluateUtterance(
     const dest = detectDestination(cleaned);
     const ac = detectAcPreference(cleaned);
     const cab: Partial<CabDetails> = {
-      pickup: 'Home',
+      pickup: context?.homeAddress || 'Home',
       drop: dest?.name,
       ac,
       fareEstimate: dest ? (ac ? dest.baseFare + 40 : dest.baseFare) : undefined,
@@ -369,12 +398,15 @@ export function evaluateUtterance(
   }
 
   if (intent === 'pay_bill') {
-    const bill: Partial<BillDetails> = { ...DEMO_CESC_BILL };
+    const bill: Partial<BillDetails> = {
+      ...DEMO_CESC_BILL,
+      consumerId: context?.consumerId || DEMO_CESC_BILL.consumerId,
+    };
     return finalizeTaskState({ task: 'pay_bill', data: bill }, lang);
   }
 
   if (intent === 'call_contact') {
-    const matched = fuzzyMatchContact(cleaned, DEMO_CONTACTS);
+    const matched = fuzzyMatchContact(cleaned, contacts);
     const callData: Partial<CallDetails> = matched
       ? {
           contactName: matched.name,
@@ -396,7 +428,7 @@ export function evaluateUtterance(
   }
 
   if (intent === 'order_items') {
-    const matchedItems = fuzzyMatchEssentials(cleaned, DEMO_ESSENTIALS);
+    const matchedItems = fuzzyMatchEssentials(cleaned, essentials);
     const orderData: Partial<OrderDetails> =
       matchedItems.length > 0
         ? {
@@ -422,7 +454,12 @@ export function evaluateUtterance(
   };
 }
 
-function applyCorrection(existing: TaskDetails, text: string): TaskDetails | null {
+function applyCorrection(
+  existing: TaskDetails,
+  text: string,
+  contacts: SavedContact[] = DEMO_CONTACTS,
+  essentials: SavedEssential[] = DEMO_ESSENTIALS
+): TaskDetails | null {
   if (existing.task === 'book_cab') {
     const dest = detectDestination(text);
     const ac = detectAcPreference(text);
@@ -444,7 +481,7 @@ function applyCorrection(existing: TaskDetails, text: string): TaskDetails | nul
     };
   }
   if (existing.task === 'call_contact') {
-    const matched = fuzzyMatchContact(text, DEMO_CONTACTS);
+    const matched = fuzzyMatchContact(text, contacts);
     if (!matched) return null;
     return {
       task: 'call_contact',
@@ -468,7 +505,7 @@ function applyCorrection(existing: TaskDetails, text: string): TaskDetails | nul
     };
   }
   if (existing.task === 'order_items') {
-    const items = fuzzyMatchEssentials(text, DEMO_ESSENTIALS);
+    const items = fuzzyMatchEssentials(text, essentials);
     if (items.length === 0) return null;
     return {
       task: 'order_items',
@@ -484,7 +521,9 @@ function applyCorrection(existing: TaskDetails, text: string): TaskDetails | nul
 function fillMissingField(
   existing: TaskDetails,
   missingField: string,
-  answer: string
+  answer: string,
+  contacts: SavedContact[] = DEMO_CONTACTS,
+  essentials: SavedEssential[] = DEMO_ESSENTIALS
 ): TaskDetails {
   if (existing.task === 'book_cab') {
     if (missingField === 'drop') {
@@ -516,7 +555,7 @@ function fillMissingField(
     }
   }
   if (existing.task === 'call_contact' && missingField === 'contactName') {
-    const matched = fuzzyMatchContact(answer, DEMO_CONTACTS);
+    const matched = fuzzyMatchContact(answer, contacts);
     if (matched) {
       return {
         task: 'call_contact',
@@ -532,7 +571,7 @@ function fillMissingField(
       data: {
         contactName: answer.trim() || 'Riya',
         relation: 'Family',
-        phoneMask: '+91 98300 •••12',
+        phoneMask: '+91 98300 •••21',
       },
     };
   }
@@ -553,7 +592,7 @@ function fillMissingField(
     }
   }
   if (existing.task === 'order_items' && missingField === 'items') {
-    const matched = fuzzyMatchEssentials(answer, DEMO_ESSENTIALS);
+    const matched = fuzzyMatchEssentials(answer, essentials);
     if (matched.length > 0) {
       return {
         task: 'order_items',
@@ -566,8 +605,8 @@ function fillMissingField(
     return {
       task: 'order_items',
       data: {
-        items: [DEMO_ESSENTIALS[0].label],
-        totalEstimate: DEMO_ESSENTIALS[0].price,
+        items: [essentials[0].label],
+        totalEstimate: essentials[0].price,
       },
     };
   }

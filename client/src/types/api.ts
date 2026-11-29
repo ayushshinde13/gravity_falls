@@ -9,6 +9,8 @@ export interface UnderstandResponse {
   replyText: string;
   needsConfirmation: boolean;
   triggerEmergency?: boolean;
+  decisionSource?: 'llm' | 'keywordFallback';
+  source?: 'llm' | 'fallback' | 'offline';
 }
 
 export interface ActionConfirmResponse {

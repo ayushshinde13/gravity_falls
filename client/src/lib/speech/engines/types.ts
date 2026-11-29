@@ -37,3 +37,42 @@ export interface SpeechEngine {
   abort: () => void;
   isListening: () => boolean;
 }
+
+export type SpeechErrorAction =
+  | 'permission-denied'
+  | 'unsupported'
+  | 'silence'
+  | 'fatal-error'
+  | 'retry-low-confidence'
+  | 'ignore';
+
+export function shouldScheduleSilenceOnInterim(params: {
+  text: string;
+  gotResult: boolean;
+  isStopped: boolean;
+}): boolean {
+  return !params.isStopped && !params.gotResult && params.text.trim().length > 0;
+}
+
+export function classifySpeechErrorAction(type: SpeechErrorType): SpeechErrorAction {
+  switch (type) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'permission-denied';
+    case 'unsupported':
+      return 'unsupported';
+    case 'no-speech':
+      return 'silence';
+    case 'aborted':
+      return 'ignore';
+    case 'timeout':
+      return 'retry-low-confidence';
+    case 'token-error':
+    case 'audio-capture':
+    case 'language-not-supported':
+    case 'network':
+    case 'socket-error':
+    default:
+      return 'fatal-error';
+  }
+}

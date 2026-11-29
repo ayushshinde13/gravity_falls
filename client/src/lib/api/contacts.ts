@@ -1,6 +1,30 @@
 import { apiRequest } from './client';
-import { DEMO_CONTACTS } from '@/lib/constants';
-import type { SavedContact } from '@/types/intent';
+import { DEMO_CONTACTS } from '../constants';
+import type { SavedContact } from '../../types/intent';
+
+export function maskPhone(phone?: string): string {
+  if (!phone) return '+91 ••••• •••00';
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return '+91 ••••• •••00';
+  if (trimmed.length < 4 || digits.length < 6) {
+    return '+91 ••••• •••••';
+  }
+  const lastTwo = digits.slice(-2);
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length >= 3) {
+    return `${parts.slice(0, -1).join(' ')} •••${lastTwo}`;
+  }
+  if (parts.length === 2) {
+    if (/^\+\d{1,3}$/.test(parts[0])) {
+      return `${parts[0]} ••••• •••${lastTwo}`;
+    }
+    if (parts[0].replace(/\D/g, '').length >= 5) {
+      return `${parts[0]} •••${lastTwo}`;
+    }
+  }
+  return `+91 ••••• •••${lastTwo}`;
+}
 
 export async function getContacts(): Promise<SavedContact[]> {
   try {
@@ -10,7 +34,7 @@ export async function getContacts(): Promise<SavedContact[]> {
         id: c._id || c.id,
         name: c.name,
         relation: c.relation,
-        phoneMask: c.phone,
+        phoneMask: c.phoneMask || maskPhone(c.phone),
         aliases: c.aliases || [],
         isEmergency: Boolean(c.isEmergency),
       }));

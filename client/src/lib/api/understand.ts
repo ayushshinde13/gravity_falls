@@ -1,7 +1,8 @@
 import { apiRequest } from './client';
-import { evaluateUtterance } from '@/lib/speech/nlu';
-import type { UnderstandResponse } from '@/types/api';
-import type { AppLanguage, TaskDetails } from '@/types/intent';
+import { isServerActionId } from './actions';
+import { evaluateUtterance, type NluContext } from '../speech/nlu';
+import type { UnderstandResponse } from '../../types/api';
+import type { AppLanguage, TaskDetails } from '../../types/intent';
 
 export async function understandUtterance(
   transcript: string,
@@ -9,7 +10,8 @@ export async function understandUtterance(
   existingTask: TaskDetails | null = null,
   missingField: string | null = null,
   inConfirmationPhase = false,
-  pendingActionId?: string | null
+  pendingActionId?: string | null,
+  nluContext?: NluContext
 ): Promise<UnderstandResponse> {
   try {
     const data = await apiRequest<UnderstandResponse>('/api/understand', {
@@ -17,7 +19,11 @@ export async function understandUtterance(
       body: JSON.stringify({
         transcript,
         language,
-        pendingActionId: pendingActionId ?? undefined,
+        pendingActionId: isServerActionId(pendingActionId) ? pendingActionId : undefined,
+        existingTask: existingTask?.task ?? undefined,
+        existingSlots: existingTask?.data ?? undefined,
+        missingField: missingField ?? undefined,
+        inConfirmationPhase,
       }),
     });
     return data;
@@ -28,7 +34,8 @@ export async function understandUtterance(
       language,
       existingTask,
       missingField,
-      inConfirmationPhase
+      inConfirmationPhase,
+      nluContext
     );
     return {
       pendingActionId: local.task !== 'unknown' ? `local-${Date.now()}` : null,
@@ -39,6 +46,7 @@ export async function understandUtterance(
       replyText: local.replyText,
       needsConfirmation: local.needsConfirmation,
       triggerEmergency: local.triggerEmergency,
+      source: 'offline',
     };
   }
 }
