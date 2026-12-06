@@ -8,12 +8,7 @@ export function CabCard({ data }: { data: Partial<CabDetails> }) {
   const { language, content } = useLanguage();
   const l = content.demo.labels;
 
-  const cabLabel =
-    language === 'bn'
-      ? 'কলকাতা হলুদ ট্যাক্সি'
-      : language === 'hi'
-        ? 'कोलकाता पीली टैक्सी'
-        : 'Kolkata Yellow Taxi';
+  const cabLabel = language === 'hi' ? 'लोकल सिटी कैब' : 'Local City Cab';
 
   return (
     <div className="space-y-3">

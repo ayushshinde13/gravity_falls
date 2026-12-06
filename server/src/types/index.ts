@@ -1,4 +1,4 @@
-export type AppLanguage = 'bn' | 'hi' | 'en';
+export type AppLanguage = 'hi' | 'en';
 
 export type TaskId =
   | 'book_cab'

@@ -13,9 +13,9 @@ export const understandRequestSchema = z.object({
     .min(1, 'Transcript cannot be empty')
     .max(1000, 'Transcript is too long (maximum 1000 characters)'),
   language: z
-    .enum(['bn', 'hi', 'en', 'mixed'])
-    .default('bn')
-    .transform((val): 'bn' | 'hi' | 'en' => (val === 'mixed' ? 'bn' : val)),
+    .enum(['hi', 'en', 'mixed'])
+    .default('en')
+    .transform((val): 'hi' | 'en' => (val === 'mixed' ? 'hi' : val)),
   pendingActionId: z.string().nullish(),
   existingTask: z.union([TaskIdSchema.exclude(['unknown']), ExistingTaskObjectSchema]).nullish(),
   existingSlots: z.record(z.any()).nullish(),

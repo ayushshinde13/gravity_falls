@@ -10,7 +10,7 @@ export function buildWisprLanguageList(options?: SpeechEngineStartOptions): stri
   const overrideLang = options?.overrideLocale?.trim().split(/[-_]/)[0]?.toLowerCase();
   const baseLang = options?.language?.trim().split(/[-_]/)[0]?.toLowerCase();
   const primary = overrideLang || baseLang;
-  const preferred = primary ? [primary, 'en', 'bn', 'hi'] : ['en', 'bn', 'hi'];
+  const preferred = primary ? [primary, 'en', 'hi'] : ['en', 'hi'];
   return Array.from(new Set(preferred));
 }
 

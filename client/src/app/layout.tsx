@@ -4,9 +4,9 @@ import { AssistantProvider } from '@/state/AssistantProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: "Sahayak — Kolkata's Voice Assistant",
+  title: "Sahayak — India's Voice Assistant",
   description:
-    'Hands-free voice assistant for senior citizens and persons with disabilities in Kolkata. Speak in Bengali, Hindi, or English.',
+    'Hands-free voice assistant for senior citizens and persons with disabilities across India. Speak naturally in Hindi or English.',
 };
 
 export default function RootLayout({

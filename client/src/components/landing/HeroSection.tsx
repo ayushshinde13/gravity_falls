@@ -106,7 +106,7 @@ export function HeroSection({ onWatchDemo }: HeroSectionProps) {
           </div>
         </motion.div>
 
-        {/* Right Column: Kolkata hero scene (flows naturally below on mobile/tablet) */}
+        {/* Right Column: Pan-India hero scene (flows naturally below on mobile/tablet) */}
         <motion.div
           initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -127,7 +127,7 @@ export function HeroSection({ onWatchDemo }: HeroSectionProps) {
               />
             </svg>
 
-            {/* Top bar: Kolkata tag + Speak in mic pill (natural flow, zero overlap in en/hi/bn) */}
+            {/* Top bar: Pan-India tag + Speak in mic pill (natural flow, zero overlap in en/hi) */}
             <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 pb-2">
               <div className="-rotate-3 px-1">
                 <p className="font-serif text-[20px] font-bold italic leading-tight text-[#1A1A17] sm:text-[23px]">
@@ -169,7 +169,7 @@ export function HeroSection({ onWatchDemo }: HeroSectionProps) {
                 aria-hidden="true"
               />
 
-              {/* Howrah Bridge backdrop faded cleanly into cream background */}
+              {/* City bridge backdrop faded cleanly into cream background */}
               <img
                 src="/icons/bridge.png"
                 alt={content.hero.bridgeAlt}

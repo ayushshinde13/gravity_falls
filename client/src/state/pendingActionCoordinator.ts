@@ -152,16 +152,12 @@ export async function confirmPendingTaskFlow(
     refs.pendingCreateError = null;
 
     const doneWord = isSos
-      ? lang === 'bn'
-        ? 'Hoye geche. Emergency alert pathano hoyeche.'
-        : lang === 'hi'
-          ? 'Ho gaya. Emergency alert bhej diya gaya hai.'
-          : 'Done. Emergency alert has been sent.'
-      : lang === 'bn'
-        ? 'Hoye geche!'
-        : lang === 'hi'
-          ? 'Ho gaya!'
-          : 'Done!';
+      ? lang === 'hi'
+        ? 'Ho gaya. Emergency alert bhej diya gaya hai.'
+        : 'Done. Emergency alert has been sent.'
+      : lang === 'hi'
+        ? 'Ho gaya!'
+        : 'Done!';
 
     deps.dispatch({
       type: 'SET_DONE',
@@ -187,11 +183,9 @@ export async function confirmPendingTaskFlow(
     const errMsg =
       err instanceof ApiHttpError
         ? err.message
-        : lang === 'bn'
-          ? 'Action confirm kora jayni. Abar chesta korun.'
-          : lang === 'hi'
-            ? 'Action confirm nahi ho paya. Kripya phir se koshish karein.'
-            : 'Could not confirm that action. Please try again.';
+        : lang === 'hi'
+          ? 'Action confirm nahi ho paya. Kripya phir se koshish karein.'
+          : 'Could not confirm that action. Please try again.';
     deps.dispatch({ type: 'SHOW_FALLBACK', replyText: errMsg });
     deps.speak(errMsg, lang);
     return 'error';

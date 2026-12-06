@@ -38,7 +38,7 @@ describe('Client Safety Gate (resolveUnderstandDecision & confirmation NLU)', ()
 
   it('never auto-confirms or cancels on unclear unknown utterance during confirmation', () => {
     const decision = resolveUnderstandDecision('confirmation', {
-      language: 'bn',
+      language: 'hi',
       task: 'unknown',
       details: null,
       missingField: null,
@@ -162,11 +162,11 @@ describe('Client Safety Gate (resolveUnderstandDecision & confirmation NLU)', ()
     assert.equal(isPureExplicitNo('no'), true);
     assert.equal(isPureExplicitNo('no cancel'), true);
     assert.equal(isPureExplicitNo('nahi'), true);
-    assert.equal(isPureExplicitNo('বাতিল করো'), true);
+    assert.equal(isPureExplicitNo('रद्द करो'), true);
 
     assert.equal(isPureExplicitNo('no, make it AC'), false);
     assert.equal(isPureExplicitNo('no, change drop to Airport'), false);
-    assert.equal(isPureExplicitNo('no, call Dr. Sen'), false);
+    assert.equal(isPureExplicitNo('no, call Dr. Sharma'), false);
 
     assert.equal(getConfirmationFastPath('confirmation', 'no'), 'cancel');
     assert.equal(getConfirmationFastPath('confirmation', 'Yes'), 'confirm');
@@ -197,7 +197,6 @@ describe('Client Safety Gate (resolveUnderstandDecision & confirmation NLU)', ()
       'ok cancel it',
       'yes, cancel it',
       'theek hai, nahi chahiye',
-      'thik ache, lagbe na',
       'not now',
       'no, not now',
     ];
@@ -485,27 +484,28 @@ describe('PendingAction Coordinator Race-Condition & Error Invariants', () => {
     assert.equal(fallbackAction.replyText, 'Invalid action payload');
   });
 
-  it('low-confidence readback asks yes/no, never executes directly, and rotates bn-IN -> hi-IN -> en-IN', () => {
-    const prompt = buildLowConfidenceReadback('station jabo', 'bn');
-    assert.match(prompt, /station jabo/);
-    assert.match(prompt, /Haan ba Na/);
+  it('low-confidence readback asks yes/no, never executes directly, and rotates hi-IN <-> en-IN', () => {
+    const prompt = buildLowConfidenceReadback('station jana hai', 'hi');
+    assert.match(prompt, /station jana hai/);
+    assert.match(prompt, /Haan ya Na/);
 
-    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'haan'), {
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jana hai', 'haan'), {
       kind: 'accept',
-      transcript: 'station jabo',
+      transcript: 'station jana hai',
     });
-    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'na'), {
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jana hai', 'na'), {
       kind: 'reject',
     });
-    assert.deepEqual(resolveLowConfidenceCandidateReply('station jabo', 'pay CESC bill'), {
+    assert.deepEqual(resolveLowConfidenceCandidateReply('station jana hai', 'pay electricity bill'), {
       kind: 'override',
     });
     assert.deepEqual(resolveLowConfidenceCandidateReply(null, 'yes'), { kind: 'none' });
 
-    assert.equal(getNextRetryLocale('bn', 0), 'bn-IN');
-    assert.equal(getNextRetryLocale('bn', 1), 'hi-IN');
-    assert.equal(getNextRetryLocale('bn', 2), 'en-IN');
-    assert.equal(getNextRetryLocale('bn', 3), 'bn-IN');
+    assert.equal(getNextRetryLocale('hi', 0), 'hi-IN');
+    assert.equal(getNextRetryLocale('hi', 1), 'en-IN');
+    assert.equal(getNextRetryLocale('hi', 2), 'hi-IN');
+    assert.equal(getNextRetryLocale('en', 0), 'en-IN');
+    assert.equal(getNextRetryLocale('en', 1), 'hi-IN');
   });
 
   it('preserves confirmation/emergency/clarifying phase across START_LISTENING and START_THINKING so spoken "Yes." confirms', () => {

@@ -1,43 +1,43 @@
 import type { SavedContact, SavedEssential } from '../types/intent';
 
-export const WAKE_WORDS = ['sahayak', 'sahay', 'সহায়ক', 'সাহায্য', 'सहायक'];
+export const WAKE_WORDS = ['sahayak', 'sahay', 'सहायक'];
 
 export const SILENCE_TIMEOUT_MS = 6000;
 export const LOW_CONFIDENCE_THRESHOLD = 0.65;
 export const MAX_VOICE_FAILURES = 3;
-export const FIXED_DEMO_USER_ID = 'demo_user_kolkata';
+export const FIXED_DEMO_USER_ID = 'demo_user_india';
 
 export const DEMO_CONTACTS: SavedContact[] = [
   {
     id: 'c1',
     name: 'Riya',
     relation: 'Daughter',
-    phoneMask: '+91 98300 •••21',
-    aliases: ['riya', 'riyah', 'রিয়া', 'रिया', 'daughter', 'meye', 'beti'],
+    phoneMask: '+91 98100 •••21',
+    aliases: ['riya', 'riyah', 'रिया', 'daughter', 'beti', 'बेटी'],
     isEmergency: true,
   },
   {
     id: 'c2',
     name: 'Rahul',
     relation: 'Son',
-    phoneMask: '+91 98310 •••45',
-    aliases: ['rahul', 'chele', 'beta', 'son', 'রাহুল', 'राहुल'],
+    phoneMask: '+91 98110 •••45',
+    aliases: ['rahul', 'beta', 'son', 'बेटा', 'राहुल'],
     isEmergency: true,
   },
   {
     id: 'c3',
-    name: 'Dr. Sen',
+    name: 'Dr. Sharma',
     relation: 'Neighbour & Family Doctor',
-    phoneMask: '+91 98301 •••65',
-    aliases: ['dr sen', 'doctor sen', 'sen', 'daktar', 'doctor', 'neighbour', 'ডাক্তার', 'डॉक्टर'],
+    phoneMask: '+91 98101 •••65',
+    aliases: ['dr sharma', 'doctor sharma', 'sharma', 'doctor', 'neighbour', 'डॉक्टर'],
     isEmergency: true,
   },
   {
     id: 'c4',
     name: 'Ananya',
     relation: 'Niece',
-    phoneMask: '+91 98304 •••23',
-    aliases: ['ananya', 'অনন্যা', 'अनन्या'],
+    phoneMask: '+91 98104 •••23',
+    aliases: ['ananya', 'अनन्या'],
     isEmergency: false,
   },
 ];
@@ -47,13 +47,13 @@ export const DEMO_ESSENTIALS: SavedEssential[] = [
     id: 'e1',
     label: 'BP & Sugar Medicines (30-day strip)',
     price: 540,
-    aliases: ['bp', 'sugar', 'medicine', 'medicines', 'oshudh', 'dawai', 'tablet', 'ওষুধ', 'दवाई', 'metformin'],
+    aliases: ['bp', 'sugar', 'medicine', 'medicines', 'dawai', 'tablet', 'दवाई', 'metformin'],
   },
   {
     id: 'e2',
-    label: 'Milk, Bread & Darjeeling Tea',
+    label: 'Milk, Bread & Masala Chai',
     price: 210,
-    aliases: ['milk', 'bread', 'tea', 'groceries', 'dudh', 'cha', 'রুটি', 'দুধ', 'चाय'],
+    aliases: ['milk', 'bread', 'tea', 'chai', 'groceries', 'dudh', 'doodh', 'चाय', 'दूध'],
   },
   {
     id: 'e3',
@@ -65,13 +65,13 @@ export const DEMO_ESSENTIALS: SavedEssential[] = [
     id: 'e4',
     label: 'Eye Drops & Inhaler',
     price: 320,
-    aliases: ['eye', 'drops', 'inhaler', 'chokh'],
+    aliases: ['eye', 'drops', 'inhaler'],
   },
 ];
 
-export const DEMO_CESC_BILL = {
-  provider: 'CESC Limited (Kolkata)',
-  consumerId: 'CESC-700019',
+export const DEMO_ELECTRICITY_BILL = {
+  provider: 'State Electricity Board (BBPS)',
+  consumerId: 'EB-700019',
   amount: 1420,
   dueDate: '15th of this month',
 };
@@ -82,45 +82,45 @@ export interface DestinationPreset {
   baseFare: number;
 }
 
-export const KOLKATA_DESTINATIONS: DestinationPreset[] = [
+export const INDIA_DESTINATIONS: DestinationPreset[] = [
   {
-    name: 'Station',
-    aliases: ['station', 'howrah station', 'howrah', 'হাওড়া', 'স্টেশন', 'स्टेशन', 'हावड़ा'],
+    name: 'Railway Station',
+    aliases: ['station', 'railway station', 'train station', 'स्टेशन', 'रेलवे स्टेशन'],
     baseFare: 180,
   },
   {
-    name: 'Sealdah Station',
-    aliases: ['sealdah', 'শিয়ালদহ', 'सियालदह'],
-    baseFare: 140,
+    name: 'Metro Station',
+    aliases: ['metro', 'metro station', 'bus stand', 'isbt', 'मेट्रो', 'बस स्टैंड'],
+    baseFare: 120,
   },
   {
-    name: 'Kolkata Airport',
-    aliases: ['airport', 'dum dum', 'dumdum', 'এয়ারপোর্ট', 'एयरपोर्ट'],
+    name: 'Airport',
+    aliases: ['airport', 'international airport', 'domestic airport', 'एयरपोर्ट', 'हवाई अड्डा'],
     baseFare: 420,
   },
   {
-    name: 'Park Street',
-    aliases: ['park street', 'পার্ক স্ট্রিট', 'पार्क स्ट्रीट'],
-    baseFare: 130,
-  },
-  {
-    name: 'Salt Lake',
-    aliases: ['salt lake', 'bidhannagar', 'সল্ট লেক', 'सॉल्ट लेक'],
-    baseFare: 220,
-  },
-  {
-    name: 'Apollo Hospital',
-    aliases: ['hospital', 'apollo', 'amri', 'হাসপাতাল', 'अस्पताल'],
+    name: 'City Hospital',
+    aliases: ['hospital', 'city hospital', 'aiims', 'apollo', 'max hospital', 'अस्पताल'],
     baseFare: 210,
   },
   {
-    name: 'Kalighat Temple',
-    aliases: ['kalighat', 'temple', 'কালীঘাট', 'कालीघाट'],
+    name: 'Temple / Mandir',
+    aliases: ['temple', 'mandir', 'gurudwara', 'church', 'मंदिर'],
     baseFare: 110,
   },
   {
-    name: 'Gariahat Market',
-    aliases: ['gariahat', 'market', 'bazar', 'গড়িয়াহাট', 'गरियाहाट'],
+    name: 'Local Market',
+    aliases: ['market', 'bazar', 'bazaar', 'mandi', 'मार्केट', 'बाज़ार', 'बाजार'],
     baseFare: 95,
+  },
+  {
+    name: 'Bank / Post Office',
+    aliases: ['bank', 'post office', 'बैंक', 'डाकघर'],
+    baseFare: 100,
+  },
+  {
+    name: 'Shopping Mall',
+    aliases: ['mall', 'city center', 'shopping mall', 'मॉल'],
+    baseFare: 150,
   },
 ];

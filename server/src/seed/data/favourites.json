@@ -3,13 +3,13 @@
     "label": "BP & Sugar Medicines (Metformin & Amlodipine)",
     "category": "Pharmacy",
     "price": 540,
-    "aliases": ["bp", "sugar", "medicine", "medicines", "oshudh", "dawai", "metformin", "amlodipine", "ওষুধ", "दवाई"]
+    "aliases": ["bp", "sugar", "medicine", "medicines", "dawai", "metformin", "amlodipine", "दवाई"]
   },
   {
-    "label": "Milk, Brown Bread & Darjeeling Tea",
+    "label": "Milk, Brown Bread & Masala Chai",
     "category": "Groceries",
     "price": 210,
-    "aliases": ["milk", "bread", "tea", "groceries", "dudh", "cha", "দুধ", "চা", "রুটি", "चाय", "दूध"]
+    "aliases": ["milk", "bread", "tea", "chai", "groceries", "dudh", "doodh", "चाय", "दूध"]
   },
   {
     "label": "Adult Care Pack & Sanitizer Wipes",
@@ -21,6 +21,6 @@
     "label": "Eye Drops & Asthma Inhaler",
     "category": "Pharmacy",
     "price": 320,
-    "aliases": ["eye", "drops", "inhaler", "chokh", "asthma"]
+    "aliases": ["eye", "drops", "inhaler", "asthma"]
   }
 ]

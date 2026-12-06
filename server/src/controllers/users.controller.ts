@@ -3,10 +3,10 @@ import { User } from '../models/User.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const DEMO_USER_DEFAULTS = {
-  name: 'Demo User (Gariahat)',
-  preferredLanguage: 'bn' as const,
-  homeAddress: 'Gariahat, Kolkata',
-  cescConsumerId: 'CESC-700019',
+  name: 'Demo User (India)',
+  preferredLanguage: 'en' as const,
+  homeAddress: 'Green Park, New Delhi',
+  cescConsumerId: 'EB-700019',
   voiceRate: 0.86,
 };
 
@@ -15,7 +15,7 @@ export const getMe = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const updateMe = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const setFields = (req.body || {}) as Record<string, unknown>;
   const setOnInsert: Record<string, unknown> = { _id: userId };
 

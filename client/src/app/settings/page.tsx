@@ -74,8 +74,8 @@ export default function SettingsPage() {
             </h2>
           </div>
           <div className="flex flex-wrap gap-3">
-            {['Gariahat, Kolkata', 'Salt Lake, Kolkata', 'Ballygunge, Kolkata'].map((addr) => {
-              const isSelected = (userProfile?.homeAddress ?? 'Gariahat, Kolkata') === addr;
+            {['Green Park, New Delhi', 'Indiranagar, Bengaluru', 'Bandra West, Mumbai'].map((addr) => {
+              const isSelected = (userProfile?.homeAddress ?? 'Green Park, New Delhi') === addr;
               return (
                 <button
                   key={addr}

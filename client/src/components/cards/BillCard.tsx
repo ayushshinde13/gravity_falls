@@ -8,12 +8,7 @@ export function BillCard({ data }: { data: Partial<BillDetails> }) {
   const { language, content } = useLanguage();
   const l = content.demo.labels;
 
-  const billLabel =
-    language === 'bn'
-      ? 'CESC বিদ্যুৎ বিল'
-      : language === 'hi'
-        ? 'CESC बिजली बिल'
-        : 'CESC Electricity';
+  const billLabel = language === 'hi' ? 'बिजली बिल भुगतान' : 'Electricity Bill';
 
   return (
     <div className="space-y-3">
@@ -27,13 +22,13 @@ export function BillCard({ data }: { data: Partial<BillDetails> }) {
         <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3">
           <dt className="text-[15px] font-semibold text-[#1A1A17]">{l.provider}</dt>
           <dd className="mt-1 font-serif text-[20px] font-bold text-[#1A1A17]">
-            {data.provider ?? 'CESC Limited'}
+            {data.provider ?? 'State Electricity Board'}
           </dd>
         </div>
         <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3">
           <dt className="text-[15px] font-semibold text-[#1A1A17]">{l.consumerId}</dt>
           <dd className="mt-1 font-serif text-[20px] font-bold text-[#1A1A17]">
-            {data.consumerId ?? 'CESC-700019'}
+            {data.consumerId ?? 'EB-700019'}
           </dd>
         </div>
         <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3">

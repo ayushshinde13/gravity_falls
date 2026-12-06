@@ -2,11 +2,11 @@ import { apiRequest } from './client';
 import type { UserProfile } from '../../types/api';
 
 export const DEFAULT_OFFLINE_PROFILE: UserProfile = {
-  _id: 'demo_user_kolkata',
-  name: 'Demo User (Gariahat)',
-  preferredLanguage: 'bn',
-  homeAddress: 'Gariahat, Kolkata',
-  cescConsumerId: 'CESC-700019',
+  _id: 'demo_user_india',
+  name: 'Demo User (India)',
+  preferredLanguage: 'en',
+  homeAddress: 'Green Park, New Delhi',
+  cescConsumerId: 'EB-700019',
   voiceRate: 0.86,
 };
 

@@ -235,34 +235,28 @@ function VoiceDemoInner() {
                   <>
                     <button
                       type="button"
-                      onClick={() =>
-                        submitUtterance(language === 'bn' ? 'হ্যাঁ' : language === 'hi' ? 'हाँ' : 'Yes')
-                      }
+                      onClick={() => submitUtterance(language === 'hi' ? 'हाँ' : 'Yes')}
                       className="min-h-[48px] rounded-xl border-2 border-[#1F5D3A] bg-[#1F5D3A] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
                     >
-                      {language === 'bn' ? '“হ্যাঁ”' : language === 'hi' ? '“हाँ”' : '“Yes”'}
+                      {language === 'hi' ? '“हाँ”' : '“Yes”'}
                     </button>
                     {state.details?.task === 'book_cab' && (
                       <button
                         type="button"
                         onClick={() =>
-                          submitUtterance(
-                            language === 'bn' ? 'AC লাগবে' : language === 'hi' ? 'AC चाहिए' : 'Need AC'
-                          )
+                          submitUtterance(language === 'hi' ? 'AC चाहिए' : 'Need AC')
                         }
                         className="min-h-[48px] rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[16px] font-bold text-[#1A1A17]"
                       >
-                        {language === 'bn' ? '“AC লাগবে”' : language === 'hi' ? '“AC चाहिए”' : '“Need AC”'}
+                        {language === 'hi' ? '“AC चाहिए”' : '“Need AC”'}
                       </button>
                     )}
                     <button
                       type="button"
-                      onClick={() =>
-                        submitUtterance(language === 'bn' ? 'না' : language === 'hi' ? 'नहीं' : 'No')
-                      }
+                      onClick={() => submitUtterance(language === 'hi' ? 'नहीं' : 'No')}
                       className="min-h-[48px] rounded-xl border-2 border-[#B3261E] bg-[#B3261E] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
                     >
-                      {language === 'bn' ? '“না”' : language === 'hi' ? '“नहीं”' : '“No”'}
+                      {language === 'hi' ? '“नहीं”' : '“No”'}
                     </button>
                   </>
                 )}
@@ -270,29 +264,17 @@ function VoiceDemoInner() {
                   <>
                     <button
                       type="button"
-                      onClick={() =>
-                        submitUtterance(language === 'bn' ? 'হ্যাঁ' : language === 'hi' ? 'हाँ' : 'Yes')
-                      }
+                      onClick={() => submitUtterance(language === 'hi' ? 'हाँ' : 'Yes')}
                       className="min-h-[48px] rounded-xl border-2 border-[#B3261E] bg-[#B3261E] px-4 py-2 text-[16px] font-bold text-[#FFFFFF]"
                     >
-                      {language === 'bn'
-                        ? '“হ্যাঁ” (অ্যালার্ট পাঠান)'
-                        : language === 'hi'
-                          ? '“हाँ” (अलर्ट भेजें)'
-                          : '“Yes” (Send Alert)'}
+                      {language === 'hi' ? '“हाँ” (अलर्ट भेजें)' : '“Yes” (Send Alert)'}
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        submitUtterance(language === 'bn' ? 'না' : language === 'hi' ? 'नहीं' : 'Cancel')
-                      }
+                      onClick={() => submitUtterance(language === 'hi' ? 'नहीं' : 'Cancel')}
                       className="min-h-[48px] rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-2 text-[16px] font-bold text-[#1A1A17]"
                     >
-                      {language === 'bn'
-                        ? '“না” (বাতিল)'
-                        : language === 'hi'
-                          ? '“नहीं” (रद्द)'
-                          : '“No” (Cancel)'}
+                      {language === 'hi' ? '“नहीं” (रद्द)' : '“No” (Cancel)'}
                     </button>
                   </>
                 )}
@@ -389,7 +371,7 @@ function VoiceDemoInner() {
             <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
               <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Language Context</p>
               <p className="mt-1 text-[16px] font-bold text-[#1A1A17]">
-                {language.toUpperCase()} ({language === 'bn' ? 'Bengali' : language === 'hi' ? 'Hindi' : 'English'})
+                {language.toUpperCase()} ({language === 'hi' ? 'Hindi' : 'English'})
               </p>
             </div>
 
@@ -434,9 +416,6 @@ function VoiceDemoInner() {
             <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3.5">
               <p className="text-[12px] font-bold uppercase tracking-wider text-[#736F65]">Device Speech Synthesis Voices</p>
               <div className="mt-2 flex flex-wrap gap-2 text-[13px]">
-                <span className={`rounded-lg px-2.5 py-1 font-bold ${voiceInv.bnFound ? 'bg-[#E8F5E9] text-[#1F5D3A]' : 'bg-[#FFEBEE] text-[#B3261E]'}`}>
-                  Bengali (bn): {voiceInv.bnFound ? 'Installed' : 'Hindi/English Fallback'}
-                </span>
                 <span className={`rounded-lg px-2.5 py-1 font-bold ${voiceInv.hiFound ? 'bg-[#E8F5E9] text-[#1F5D3A]' : 'bg-[#FFEBEE] text-[#B3261E]'}`}>
                   Hindi (hi): {voiceInv.hiFound ? 'Installed' : 'Unavailable'}
                 </span>

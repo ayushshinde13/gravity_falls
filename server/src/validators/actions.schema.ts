@@ -15,7 +15,7 @@ export const createActionSchema = z.object({
   task: TaskIdSchema.exclude(['unknown']),
   slots: z.record(z.any()).default({}),
   readbackText: z.string().min(1).optional(),
-  language: z.enum(['bn', 'hi', 'en']).default('en'),
+  language: z.enum(['hi', 'en']).default('en'),
 });
 
 export type ActionParam = z.infer<typeof actionParamSchema>;

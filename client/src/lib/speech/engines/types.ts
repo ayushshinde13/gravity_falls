@@ -26,8 +26,8 @@ export interface SpeechEngineCallbacks {
 }
 
 export interface SpeechEngineStartOptions {
-  language?: string; // e.g. 'bn', 'hi', 'en'
-  overrideLocale?: string; // e.g. 'bn-IN', 'hi-IN', 'en-IN'
+  language?: string; // e.g. 'hi', 'en'
+  overrideLocale?: string; // e.g. 'hi-IN', 'en-IN'
 }
 
 export interface SpeechEngine {

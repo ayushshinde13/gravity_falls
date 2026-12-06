@@ -13,7 +13,7 @@ export const TaskIdSchema = z.enum([
 export type TaskId = z.infer<typeof TaskIdSchema>;
 
 export const LlmUnderstandOutputSchema = z.object({
-  language: z.enum(['bn', 'hi', 'en']),
+  language: z.enum(['hi', 'en']),
   task: TaskIdSchema,
   slots: z.record(z.any()).default({}),
   missingField: z.string().nullable().default(null),

@@ -5,13 +5,13 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export const getReminders = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const reminders = await Reminder.find({ userId }).sort({ active: -1 });
   res.json({ success: true, count: reminders.length, data: reminders });
 });
 
 export const addReminder = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const reminder = await Reminder.create({
     userId,
     ...req.body,
@@ -20,7 +20,7 @@ export const addReminder = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const deleteReminder = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
     throw ApiError.badRequest('Invalid ID format');

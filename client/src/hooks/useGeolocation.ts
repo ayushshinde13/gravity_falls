@@ -9,13 +9,13 @@ export interface GeoLocationInfo {
 
 export function useGeolocation() {
   const [location, setLocation] = useState<GeoLocationInfo>({
-    label: 'Gariahat, Kolkata',
+    label: 'Green Park, New Delhi',
   });
 
   const fetchLocation = useCallback((): Promise<GeoLocationInfo> => {
     return new Promise((resolve) => {
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
-        resolve({ label: 'Gariahat, Kolkata (Demo)' });
+        resolve({ label: 'Green Park, New Delhi (Demo)' });
         return;
       }
 
@@ -26,7 +26,7 @@ export function useGeolocation() {
             lng: Number(pos.coords.longitude.toFixed(4)),
           };
           const info: GeoLocationInfo = {
-            label: `Kolkata (${coords.lat}° N, ${coords.lng}° E)`,
+            label: `India (${coords.lat}° N, ${coords.lng}° E)`,
             coordinates: coords,
           };
           setLocation(info);
@@ -34,7 +34,7 @@ export function useGeolocation() {
         },
         () => {
           const fallback: GeoLocationInfo = {
-            label: 'Gariahat, Kolkata (Approximate)',
+            label: 'Green Park, New Delhi (Approximate)',
           };
           setLocation(fallback);
           resolve(fallback);

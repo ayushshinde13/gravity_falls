@@ -7,7 +7,7 @@ import {
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const createAction = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const { task, slots, readbackText, language } = req.body;
 
   const action = await createPendingAction(
@@ -32,7 +32,7 @@ export const createAction = asyncHandler(async (req: Request, res: Response) => 
 
 export const confirmAction = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
 
   const result = await confirmPendingAction(id, userId);
   res.json({
@@ -45,7 +45,7 @@ export const confirmAction = asyncHandler(async (req: Request, res: Response) =>
 
 export const cancelAction = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
 
   const result = await cancelPendingAction(id, userId);
   res.json(result);

@@ -1,9 +1,9 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 
 export interface IUser {
   _id: string;
   name: string;
-  preferredLanguage: 'bn' | 'hi' | 'en';
+  preferredLanguage: 'hi' | 'en';
   homeAddress: string;
   cescConsumerId: string;
   voiceRate: number;
@@ -15,8 +15,8 @@ const userSchema = new Schema<IUser>(
     name: { type: String, required: true },
     preferredLanguage: {
       type: String,
-      enum: ['bn', 'hi', 'en'],
-      default: 'bn',
+      enum: ['hi', 'en'],
+      default: 'en',
       required: true,
     },
     homeAddress: { type: String, required: true },

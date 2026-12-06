@@ -5,13 +5,13 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export const getContacts = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const contacts = await Contact.find({ userId });
   res.json({ success: true, count: contacts.length, data: contacts });
 });
 
 export const addContact = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const contact = await Contact.create({
     userId,
     ...req.body,
@@ -20,7 +20,7 @@ export const addContact = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const deleteContact = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
     throw ApiError.badRequest('Invalid ID format');

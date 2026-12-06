@@ -13,8 +13,8 @@ export async function getSummary(): Promise<SummaryData> {
         repeat: 'daily',
       },
       dueBill: {
-        provider: 'CESC Limited (Kolkata)',
-        consumerId: 'CESC-700019',
+        provider: 'State Electricity Board (BBPS)',
+        consumerId: 'EB-700019',
         amount: 1420,
         dueDate: '15th of this month',
         status: 'unpaid',

@@ -29,13 +29,13 @@ Returns an ephemeral speech-to-text configuration/token for Wispr Flow (`server/
 ## 2. Natural Language Understanding
 
 ### `POST /api/understand`
-Detects user language (`bn`, `hi`, `en`), intent (`book_cab`, `pay_bill`, `call_contact`, `set_reminder`, `send_sos`, `order_items`, or `unknown`), extracts slots, enforces single-question clarification, and creates or updates a `PendingAction` when actionable.
+Detects user language (`hi`, `en`), intent (`book_cab`, `pay_bill`, `call_contact`, `set_reminder`, `send_sos`, `order_items`, or `unknown`), extracts slots, enforces single-question clarification, and creates or updates a `PendingAction` when actionable.
 
 **Request Body**
 ```json
 {
-  "transcript": "Ami bari theke station jabo, ekta cab book koro, AC lagbe na.",
-  "language": "bn",
+  "transcript": "Mujhe ghar se railway station jaana hai, ek cab book karo, AC nahi chahiye.",
+  "language": "hi",
   "pendingActionId": null,
   "existingTask": null,
   "existingSlots": null,
@@ -44,7 +44,7 @@ Detects user language (`bn`, `hi`, `en`), intent (`book_cab`, `pay_bill`, `call_
 }
 ```
 - `transcript`: `string` (`1–1000` chars, trimmed, required)
-- `language`: `'bn' | 'hi' | 'en' | 'mixed'` (default `'bn'`; `'mixed'` maps to `'bn'`)
+- `language`: `'hi' | 'en' | 'mixed'` (default `'en'`; `'mixed'` maps to `'hi'`)
 - `pendingActionId`, `existingTask`, `existingSlots`, `missingField`: optional multi-turn context
 - `inConfirmationPhase`: `boolean` (default `false`)
 
@@ -52,19 +52,19 @@ Detects user language (`bn`, `hi`, `en`), intent (`book_cab`, `pay_bill`, `call_
 ```json
 {
   "pendingActionId": "6b0c06058ad67ccdb33252d4",
-  "language": "bn",
+  "language": "hi",
   "task": "book_cab",
   "details": {
     "task": "book_cab",
     "data": {
-      "pickup": "Gariahat, Kolkata",
-      "drop": "Howrah Station",
+      "pickup": "Green Park, New Delhi",
+      "drop": "Railway Station",
       "fareEstimate": 180,
       "ac": false
     }
   },
   "missingField": null,
-  "replyText": "Gariahat, Kolkata theke Howrah Station, Non-AC cab, bhara proy ₹180. Ami ki book kore debo?",
+  "replyText": "Green Park, New Delhi se Railway Station, Non-AC cab, kiraya lagbhag ₹180. Kya main book kar doon?",
   "needsConfirmation": true,
   "decisionSource": "keywordFallback",
   "source": "fallback"
@@ -121,7 +121,7 @@ Returns the active user profile (`name`, `preferredLanguage`, `homeAddress`, `ce
 Updates profile preferences (`name`, `preferredLanguage`, `homeAddress`, `cescConsumerId`, `voiceRate` in `0.5–1.5`).
 
 ### `GET /api/summary`
-Returns next medicine reminder (`nextReminder`) and unpaid CESC bill summary (`dueBill`).
+Returns next medicine reminder (`nextReminder`) and unpaid electricity bill summary (`dueBill`).
 
 ---
 
@@ -148,5 +148,5 @@ Returns next medicine reminder (`nextReminder`) and unpaid CESC bill summary (`d
 | Endpoint | Method | Description |
 | --- | --- | --- |
 | `/api/voice/status` | `GET` | Reports configured speech providers (`deepgramConfigured`, `murfConfigured`, `sttProvider`, `ttsProvider`) without exposing keys |
-| `/api/voice/transcribe` | `POST` | Accepts raw `audio/wav` payload and proxies to Deepgram Nova-3 (`?language=bn-IN\|hi-IN\|en-IN\|multi`) |
+| `/api/voice/transcribe` | `POST` | Accepts raw `audio/wav` payload and proxies to Deepgram Nova-3 (`?language=hi-IN\|en-IN\|multi`) |
 | `/api/voice/tts` | `POST` | Synthesizes speech via Murf AI (`/v1/speech/generate`) for `{ text, language, voiceRate }` |

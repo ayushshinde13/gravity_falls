@@ -45,7 +45,7 @@ export const understand = asyncHandler(async (req: Request, res: Response) => {
     missingField,
     inConfirmationPhase,
   } = req.body;
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const userHome = req.user?.homeAddress;
   const userConsumerId = req.user?.cescConsumerId;
 

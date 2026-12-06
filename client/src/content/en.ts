@@ -5,8 +5,8 @@ export const enContent: SiteContent = {
   langLabel: 'English',
   brand: {
     name: 'Sahayak',
-    tagline: "Kolkata's Voice Assistant",
-    heroTag: 'Kolkata Amader Ghor',
+    tagline: "India's Voice Assistant",
+    heroTag: 'Har Ghar Sahayak',
   },
   nav: {
     home: 'Home',
@@ -19,24 +19,24 @@ export const enContent: SiteContent = {
     languageLabel: 'Choose language',
   },
   hero: {
-    headline: 'Boliye. Kaaj Hoye Jabe.',
+    headline: 'Boliye. Kaam Ho Jayega.',
     subheadline: 'Your Voice. Your Support.',
     description:
-      'Sahayak is a voice-first assistant for senior citizens and persons with disabilities in Kolkata. Speak naturally in Bengali, Hindi, or English.',
+      'Sahayak is a voice-first assistant for senior citizens and persons with disabilities across India. Speak naturally in Hindi or English.',
     tryDemo: 'Try the Demo',
     watchDemo: 'Watch Demo (1 min)',
-    micCardTitle: 'Speak in বাংলা, हिन्दी or English',
+    micCardTitle: 'Speak in हिन्दी or English',
     micCardHint: 'Tap to open voice assistant',
-    imageAlt: 'Senior couple in Kolkata smiling while using a smartphone together',
-    bridgeAlt: 'Howrah Bridge over the Hooghly River in Kolkata',
-    taxiAlt: 'Iconic yellow Kolkata taxi',
+    imageAlt: 'Senior couple in India smiling while using a smartphone together',
+    bridgeAlt: 'City skyline backdrop in India',
+    taxiAlt: 'Local city cab in India',
     modalTitle: 'How Sahayak Works (1 min)',
     modalDescription:
       'A calm, step-by-step voice flow designed for clarity and zero guesswork.',
     modalSteps: [
-      '1. Tap the big mic button or say "Sahayak" and speak in Bengali, Hindi, or English.',
+      '1. Tap the big mic button or say "Sahayak" and speak in Hindi or English.',
       '2. If a detail is missing, Sahayak asks one short question at a time.',
-      '3. Sahayak reads every detail back aloud and waits for your spoken "Yes", "Haan", or "Hyan".',
+      '3. Sahayak reads every detail back aloud and waits for your spoken "Yes" or "Haan".',
       '4. For emergencies, SOS asks once and shows a large red Send Alert button plus Cancel.',
     ],
     modalClose: 'Close preview',
@@ -46,13 +46,13 @@ export const enContent: SiteContent = {
       id: 'book_cab',
       title: 'Book Cabs',
       shortLabel: 'Book Cab',
-      sampleUtterance: 'Book a cab from home to station, no AC.',
+      sampleUtterance: 'Book a cab from home to railway station, no AC.',
     },
     {
       id: 'pay_bill',
       title: 'Pay Bills',
       shortLabel: 'Pay Bill',
-      sampleUtterance: 'Pay my CESC electricity bill.',
+      sampleUtterance: 'Pay my electricity bill.',
     },
     {
       id: 'call_contact',
@@ -93,7 +93,7 @@ export const enContent: SiteContent = {
       listening: {
         label: 'Listening',
         title: 'Listening...',
-        sampleTranscript: 'Need a cab to Howrah Station',
+        sampleTranscript: 'Need a cab to Railway Station',
         tapToStop: 'Tap to stop',
       },
       thinking: {
@@ -125,68 +125,68 @@ export const enContent: SiteContent = {
   columns: {
     whyChooseTitle: 'Why Choose Sahayak?',
     whyChooseItems: [
-      'Voice in Bengali, Hindi & English',
+      'Voice in Hindi & English',
       'Simple & Secure Confirmations',
       'Designed for Seniors & PwDs',
-      'Made for Kolkata',
+      'Made for India',
     ],
-    buildingAlt: 'Victoria Memorial in Kolkata',
+    buildingAlt: 'Heritage landmark silhouette in India',
     trustedTitle: 'Voice Demo Scenarios',
     trustedPrevLabel: 'Previous story',
     trustedNextLabel: 'Next story',
     testimonials: [
       {
         quote:
-          '“Sahayak amar jonne khub upokari. Ekhon ami nijer moto kaaj korte pari.”',
-        author: 'Demo User (Gariahat)',
+          '“Sahayak mere liye bahut madadgar hai. Ab main apne kaam khud aasani se kar sakta hoon.”',
+        author: 'Demo User (New Delhi)',
         alt: 'Demo User Scenario',
       },
       {
         quote:
-          '“I can mix Bengali and English freely, and it always reads the cab fare back before booking.”',
-        author: 'Demo User (Salt Lake)',
+          '“I can mix Hindi and English freely, and it always reads the cab fare back before booking.”',
+        author: 'Demo User (Bengaluru)',
         alt: 'Demo User Scenario',
       },
       {
         quote:
-          '“Paying my CESC bill without typing tiny numbers on a keyboard gives me real peace of mind.”',
-        author: 'Demo User (South Kolkata)',
+          '“Paying my electricity bill without typing tiny numbers on a keyboard gives me real peace of mind.”',
+        author: 'Demo User (Mumbai)',
         alt: 'Demo User Scenario',
       },
       {
         quote:
           '“One voice command sets my evening medicine reminder—it feels warm and unhurried.”',
-        author: 'Demo User (Ballygunge)',
+        author: 'Demo User (Jaipur)',
         alt: 'Demo User Scenario',
       },
     ],
     bannerTitle: 'Safe. Accessible. Reliable.',
     bannerSubtitle: "With Sahayak, you're never alone.",
     bannerCta: 'Learn More',
-    sketchAlt: 'Architectural sketch of Howrah Bridge',
+    sketchAlt: 'Architectural sketch',
   },
   footer: {
-    madeIn: 'Made in Kolkata',
+    madeIn: 'Made in India',
     rights: 'Sahayak. All rights reserved.',
     privacy: 'Privacy Policy',
     terms: 'Terms of Service',
     accessibility: 'Accessibility',
-    tagLine: 'Boliye. Kaaj Hoye Jabe.',
+    tagLine: 'Boliye. Kaam Ho Jayega.',
   },
   modals: {
     faqs: {
       title: 'Frequently Asked Questions',
       body: [
-        'Can I mix Bengali, Hindi, and English in one sentence? Yes. Sahayak listens for mixed-language phrases and replies in your primary language.',
-        'Will Sahayak ever book or pay without asking? Never. Every action is read back aloud and only runs after you say "Yes", "Haan", or "Hyan" (or tap Confirm).',
+        'Can I mix Hindi and English in one sentence? Yes. Sahayak listens for Hinglish and mixed-language phrases and replies in your primary language.',
+        'Will Sahayak ever book or pay without asking? Never. Every action is read back aloud and only runs after you say "Yes" or "Haan" (or tap Confirm).',
         'What if my microphone is off or noisy? After three unclear tries or denied permission, Sahayak offers six large, easy-to-tap buttons.',
       ],
     },
     contact: {
       title: 'Contact & Support',
       body: [
-        'Need help setting up Sahayak for a family member in Kolkata?',
-        'Community Support Desk: support@sahayak-kolkata.example',
+        'Need help setting up Sahayak for a family member anywhere in India?',
+        'Community Support Desk: support@sahayak-india.example',
         'Helpline Hours: Monday to Saturday, 9:00 AM – 7:00 PM IST',
       ],
     },
@@ -194,14 +194,14 @@ export const enContent: SiteContent = {
       title: 'Privacy Policy',
       body: [
         'Sahayak never records or stores your microphone audio. Demo contacts, addresses, and recent confirmations are used only for this local demo and can be cleared anytime.',
-        'Only your selected display language (বাংলা, हिन्दी, or English) is remembered locally so the interface stays in your preferred script.',
+        'Only your selected display language (हिन्दी or English) is remembered locally so the interface stays in your preferred script.',
       ],
     },
     terms: {
       title: 'Terms of Service',
       body: [
-        'This prototype demonstrates voice-assisted booking, CESC bill review, family calling, medicine reminders, essentials reordering, and SOS workflows using simulated confirmations.',
-        'In real emergencies, please also dial local emergency services (112 / 100 / 108).',
+        'This prototype demonstrates voice-assisted booking, electricity bill review, family calling, medicine reminders, essentials reordering, and SOS workflows using simulated confirmations.',
+        'In real emergencies, please also dial national emergency services (112 / 100 / 108).',
       ],
     },
     accessibility: {
@@ -223,13 +223,13 @@ export const enContent: SiteContent = {
     wakeWordToggle: 'Listen for "Sahayak"',
     wakeWordActive: 'Say "Sahayak" anytime',
     wakeWordHint: 'Hands-free wake word listens locally in your browser',
-    typeInsteadLabel: 'Or type / test a mixed-language phrase',
-    typeInsteadPlaceholder: 'e.g. Ami station jabo, AC lagbe na, cab book koro',
+    typeInsteadLabel: 'Or type / test a Hindi or English phrase',
+    typeInsteadPlaceholder: 'e.g. Mujhe station jaana hai, non-AC cab book karo',
     sendButton: 'Speak / Send',
     trySampleLabel: 'Try saying:',
     heardLabel: 'You said',
     assistantLabel: 'Sahayak says',
-    confirmHint: 'Say "Yes", "Haan", or "Hyan" — or say what to change.',
+    confirmHint: 'Say "Yes" or "Haan" — or say what to change.',
     confirmBtn: 'Confirm',
     cancelBtn: 'Cancel',
     repeatPrompt: 'Please repeat',
@@ -241,9 +241,9 @@ export const enContent: SiteContent = {
     micDeniedTapPrompt: 'Choose a task below:',
     unsupportedSpeechTitle: 'Voice mic is unavailable in this browser',
     unsupportedSpeechBody:
-      'You can test every Bengali, Hindi, and English command using the sample phrase buttons or the six large task buttons below.',
+      'You can test every Hindi and English command using the sample phrase buttons or the six large task buttons below.',
     unsupportedRequestReply:
-      'I can help you book a cab, pay a CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency SOS. Please choose one below.',
+      'I can help you book a cab, pay an electricity bill, call family, set a medicine reminder, reorder essentials, or send an emergency SOS. Please choose one below.',
     fallbackHeading: 'Tap a task to begin',
     emergencyTitle: 'Emergency SOS',
     emergencySent: 'Done. Emergency alert and location shared with your family.',
@@ -256,7 +256,7 @@ export const enContent: SiteContent = {
     questions: {
       cabDrop: 'Where would you like to go?',
       cabAc: 'Would you like an AC cab or a Non-AC cab?',
-      billConfirm: 'Shall I confirm this CESC electricity bill payment?',
+      billConfirm: 'Shall I confirm this electricity bill payment?',
       callWho: 'Who would you like me to call from your family list?',
       reminderMedicine: 'Which medicine should I remind you about?',
       reminderTime: 'At what time should I set the reminder?',

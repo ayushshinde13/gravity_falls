@@ -223,14 +223,14 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
 
     // Turn 2: answer drop -> asks AC preference instead of guessing false
     const turn2 = await api('POST', '/api/understand', {
-      transcript: 'Howrah Station',
+      transcript: 'Railway Station',
       language: 'hi',
       pendingActionId: turn1.body.pendingActionId,
     });
     assert.equal(turn2.status, 200);
     assert.equal(turn2.body.pendingActionId, turn1.body.pendingActionId);
     assert.equal(turn2.body.task, 'book_cab');
-    assert.equal(turn2.body.details.data.drop, 'Howrah Station');
+    assert.equal(turn2.body.details.data.drop, 'Railway Station');
     assert.equal(turn2.body.missingField, 'ac');
     assert.equal(turn2.body.needsConfirmation, false);
 
@@ -335,18 +335,18 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.equal(orderMissing.body.missingField, 'items');
     assert.equal(orderMissing.body.needsConfirmation, false);
 
-    // Aligned phone masks for Riya (+91 98300 •••21) and Dr. Sen (+91 98301 •••65)
+    // Aligned phone masks for Riya (+91 98100 •••21) and Dr. Sharma (+91 98101 •••65)
     const callRiya = await api('POST', '/api/understand', {
       transcript: 'Call Riya',
       language: 'en',
     });
-    assert.equal(callRiya.body.details.data.phoneMask, '+91 98300 •••21');
+    assert.equal(callRiya.body.details.data.phoneMask, '+91 98100 •••21');
 
-    const callSen = await api('POST', '/api/understand', {
-      transcript: 'Call Dr. Sen',
+    const callSharma = await api('POST', '/api/understand', {
+      transcript: 'Call Dr. Sharma',
       language: 'en',
     });
-    assert.equal(callSen.body.details.data.phoneMask, '+91 98301 •••65');
+    assert.equal(callSharma.body.details.data.phoneMask, '+91 98101 •••65');
 
     // DB contacts & favourites take precedence when populated
     memoryContacts = [
@@ -426,11 +426,11 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     });
 
     await assert.rejects(
-      () => confirmPendingAction(foreignId, 'demo_user_kolkata'),
+      () => confirmPendingAction(foreignId, 'demo_user_india'),
       (err: any) => err instanceof ApiError && err.statusCode === 404
     );
     await assert.rejects(
-      () => cancelPendingAction(foreignId, 'demo_user_kolkata'),
+      () => cancelPendingAction(foreignId, 'demo_user_india'),
       (err: any) => err instanceof ApiError && err.statusCode === 404
     );
     assert.equal(memoryPendingActions.get(foreignId).status, 'pending');
@@ -439,7 +439,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     const incompleteId = '65f400000000000000000002';
     memoryPendingActions.set(incompleteId, {
       _id: incompleteId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'book_cab',
       slots: { pickup: 'Home' },
       missingField: 'drop',
@@ -469,7 +469,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     };
 
     const res = await api('PATCH', '/api/users/me', {
-      homeAddress: 'Salt Lake, Kolkata',
+      homeAddress: 'Indiranagar, Bengaluru',
       voiceRate: 0.75,
     });
 
@@ -480,15 +480,15 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     const setOnInsertKeys = Object.keys(capturedUpdate.$setOnInsert || {});
     const overlap = setKeys.filter((k) => setOnInsertKeys.includes(k));
     assert.deepEqual(overlap, []);
-    assert.equal(res.body.data.name, 'Demo User (Gariahat)');
-    assert.equal(res.body.data.homeAddress, 'Salt Lake, Kolkata');
+    assert.equal(res.body.data.name, 'Demo User (India)');
+    assert.equal(res.body.data.homeAddress, 'Indiranagar, Bengaluru');
     assert.equal(res.body.data.voiceRate, 0.75);
   });
 
   it('DELETE /api/history returns { success: true, count, message }', async () => {
     memoryActionLogs.push(
-      { _id: '1', userId: 'demo_user_kolkata', task: 'pay_bill' },
-      { _id: '2', userId: 'demo_user_kolkata', task: 'book_cab' }
+      { _id: '1', userId: 'demo_user_india', task: 'pay_bill' },
+      { _id: '2', userId: 'demo_user_india', task: 'book_cab' }
     );
 
     const res = await api('DELETE', '/api/history');
@@ -503,18 +503,18 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     (Contact as any).findOne = async (query: any) => {
       capturedQuery = query;
       return {
-        name: 'Dr. Sen',
+        name: 'Dr. Sharma',
         relation: 'Neighbour & Family Doctor',
-        phone: '+91 98301 98765',
+        phone: '+91 98101 98765',
       };
     };
 
-    const res1 = await handleCallContact('demo_user_kolkata', { contactName: 'Dr. Sen' });
-    assert.equal(res1.call.phone, '+91 98301 98765');
+    const res1 = await handleCallContact('demo_user_india', { contactName: 'Dr. Sharma' });
+    assert.equal(res1.call.phone, '+91 98101 98765');
     assert.equal(res1.call.relation, 'Neighbour & Family Doctor');
-    assert.equal(capturedQuery.$or[0].name.source, 'Dr\\. Sen');
+    assert.equal(capturedQuery.$or[0].name.source, 'Dr\\. Sharma');
 
-    const res2 = await handleCallContact('demo_user_kolkata', { contactName: 'bad([regex*' });
+    const res2 = await handleCallContact('demo_user_india', { contactName: 'bad([regex*' });
     assert.equal(res2.call.contactName, 'bad([regex*');
     assert.equal(capturedQuery.$or[0].name.source, 'bad\\(\\[regex\\*');
   });
@@ -723,7 +723,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     const expiredId = '65f500000000000000000001';
     memoryPendingActions.set(expiredId, {
       _id: expiredId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'pay_bill',
       slots: { amount: 1420, consumerId: 'CESC-700019' },
       readbackText: 'Pay CESC bill?',
@@ -790,11 +790,11 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.equal(sonRes.needsConfirmation, true);
     assert.equal(sonRes.slots.contactName, 'Rahul');
 
-    const drSenRes = keywordFallback('call dr sen', 'en');
-    assert.equal(drSenRes.task, 'call_contact');
-    assert.equal(drSenRes.missingField, null);
-    assert.equal(drSenRes.needsConfirmation, true);
-    assert.equal(drSenRes.slots.contactName, 'Dr. Sen');
+    const drSharmaRes = keywordFallback('call dr sharma', 'en');
+    assert.equal(drSharmaRes.task, 'call_contact');
+    assert.equal(drSharmaRes.missingField, null);
+    assert.equal(drSharmaRes.needsConfirmation, true);
+    assert.equal(drSharmaRes.slots.contactName, 'Dr. Sharma');
   });
 
   it('keywordFallback never confirms mixed yes+no or "not now" cancellations during confirmation phase, while "no, make it AC" edits slots', () => {
@@ -802,7 +802,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
       existingTask: 'book_cab' as const,
       existingSlots: {
         pickup: 'Home',
-        drop: 'Howrah Station',
+        drop: 'Railway Station',
         ac: false,
         fareEstimate: 180,
       },
@@ -814,7 +814,6 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
       'okay, cancel',
       'yes, cancel it',
       'theek hai, nahi chahiye',
-      'thik ache, lagbe na',
       'not now',
       'no, not now',
     ];
@@ -882,7 +881,6 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
         'okay, cancel',
         'yes, cancel it',
         'theek hai, nahi chahiye',
-        'thik ache, lagbe na',
         'not now',
         'no, not now',
       ];

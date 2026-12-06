@@ -140,11 +140,11 @@ describe('actions API error handling & local vs server ID alignment', () => {
         json: async () => ({
           success: true,
           data: {
-            _id: 'demo_user_kolkata',
-            name: 'Demo User (Gariahat)',
+            _id: 'demo_user_india',
+            name: 'Demo User (India)',
             preferredLanguage: 'en',
-            homeAddress: 'Salt Lake, Kolkata',
-            cescConsumerId: 'CESC-700019',
+            homeAddress: 'Indiranagar, Bengaluru',
+            cescConsumerId: 'EB-700019',
             voiceRate: 0.75,
           },
         }),

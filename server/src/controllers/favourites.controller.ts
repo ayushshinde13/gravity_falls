@@ -5,13 +5,13 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export const getFavourites = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const favourites = await FavouriteItem.find({ userId });
   res.json({ success: true, count: favourites.length, data: favourites });
 });
 
 export const addFavourite = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const item = await FavouriteItem.create({
     userId,
     ...req.body,
@@ -20,7 +20,7 @@ export const addFavourite = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const deleteFavourite = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
+  const userId = req.userId || 'demo_user_india';
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) {
     throw ApiError.badRequest('Invalid ID format');

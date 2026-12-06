@@ -8,24 +8,20 @@ import {
 } from '../src/lib/speech/yesNo.js';
 
 describe('yesNo helpers', () => {
-  it('correctly matches yes words across Roman, Bengali, and Devanagari scripts', () => {
+  it('correctly matches yes words across Roman Hinglish and Devanagari scripts', () => {
     const yesInputs = [
       'haan',
-      'hyan',
       'ha',
       'yes',
-      'thik ache',
+      'theek hai',
       'okay',
       'ji',
-      'হ্যাঁ',
-      'হ্যা',
-      'ঠিক আছে',
       'जी',
       'हाँ',
       'हां',
       'ठीक है',
       'haanji',
-      'ok thik ache',
+      'ok thik hai',
     ];
 
     for (const input of yesInputs) {
@@ -34,22 +30,16 @@ describe('yesNo helpers', () => {
     }
   });
 
-  it('correctly matches no words across Roman, Bengali, and Devanagari scripts', () => {
+  it('correctly matches no words across Roman Hinglish and Devanagari scripts', () => {
     const noInputs = [
       'na',
       'nahi',
       'cancel',
-      'thak',
-      'না',
-      'নাহ',
-      'নয়',
-      'নাহ',
+      'no',
       'नहीं',
       'ना',
       'रुको',
-      'বাতিল',
       'रद्द',
-      'রদ্দ',
     ];
 
     for (const input of noInputs) {
@@ -59,17 +49,15 @@ describe('yesNo helpers', () => {
   });
 
   it('ensures whole-word matching so "na" never matches inside other words', () => {
-    // "ananya", "naam", "banana" contain "na", but should not trigger explicit No
     assert.equal(isExplicitNo('ananya'), false, 'ananya must NOT trigger No');
     assert.equal(isExplicitNo('banana'), false, 'banana must NOT trigger No');
     assert.equal(isExplicitNo('naam'), false, 'naam must NOT trigger No');
-    assert.equal(isExplicitNo('kake'), false, 'kake must NOT trigger No');
+    assert.equal(isExplicitNo('jaana'), false, 'jaana must NOT trigger No');
     assert.equal(isExplicitNo('natraj'), false, 'natraj must NOT trigger No');
   });
 
   it('ensures whole-word matching so "ha" never matches inside other words', () => {
-    // "howrah", "hospital", "haat", "bahaar" contain "ha", but should not trigger explicit Yes
-    assert.equal(isExplicitYes('howrah'), false, 'howrah must NOT trigger Yes');
+    assert.equal(isExplicitYes('sharma'), false, 'sharma must NOT trigger Yes');
     assert.equal(isExplicitYes('hospital'), false, 'hospital must NOT trigger Yes');
     assert.equal(isExplicitYes('haat'), false, 'haat must NOT trigger Yes');
     assert.equal(isExplicitYes('bahaar'), false, 'bahaar must NOT trigger Yes');
@@ -77,18 +65,18 @@ describe('yesNo helpers', () => {
   });
 
   it('rejects ambiguous or irrelevant input', () => {
-    assert.equal(isExplicitYes('howrah jabo'), false);
-    assert.equal(isExplicitNo('howrah jabo'), false);
+    assert.equal(isExplicitYes('station jaana hai'), false);
+    assert.equal(isExplicitNo('station jaana hai'), false);
     assert.equal(isExplicitYes(''), false);
     assert.equal(isExplicitNo(''), false);
   });
 
   it('evaluates all alternatives correctly', () => {
-    assert.equal(checkAlternativesYesNo(['kothay jabo', 'thik ache', 'unknown']), 'yes');
-    assert.equal(checkAlternativesYesNo(['kichu na', 'বাতিল', 'something']), 'no');
+    assert.equal(checkAlternativesYesNo(['kahan jana', 'theek hai', 'unknown']), 'yes');
+    assert.equal(checkAlternativesYesNo(['kuch', 'रद्द', 'something']), 'no');
     assert.equal(checkAlternativesYesNo(['okay, cancel']), 'no');
     assert.equal(checkAlternativesYesNo(['theek hai, nahi chahiye']), 'no');
-    assert.equal(checkAlternativesYesNo(['howrah station', 'gariahat']), null);
+    assert.equal(checkAlternativesYesNo(['railway station', 'airport']), null);
   });
 
   it('recognizes "not now", "no, not now", and polite mixed cancellations while rejecting corrections', () => {
@@ -101,11 +89,10 @@ describe('yesNo helpers', () => {
     assert.equal(isPureExplicitNo('ok cancel it'), true);
     assert.equal(isPureExplicitNo('yes, cancel it'), true);
     assert.equal(isPureExplicitNo('theek hai, nahi chahiye'), true);
-    assert.equal(isPureExplicitNo('thik ache, lagbe na'), true);
 
     assert.equal(isPureExplicitNo('no, make it AC'), false);
     assert.equal(isPureExplicitNo('no, change drop to Airport'), false);
-    assert.equal(isPureExplicitNo('no, call Dr. Sen'), false);
+    assert.equal(isPureExplicitNo('no, call Dr. Sharma'), false);
     assert.equal(isPureExplicitNo('nahi, Rahul ko call karo'), false);
   });
 });

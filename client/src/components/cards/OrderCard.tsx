@@ -8,12 +8,7 @@ export function OrderCard({ data }: { data: Partial<OrderDetails> }) {
   const { language, content } = useLanguage();
   const l = content.demo.labels;
 
-  const storeLabel =
-    language === 'bn'
-      ? 'স্থানীয় ফার্মেসি ও দোকান'
-      : language === 'hi'
-        ? 'स्थानीय फार्मेसी और स्टोर'
-        : 'Local Pharmacy & Store';
+  const storeLabel = language === 'hi' ? 'स्थानीय फार्मेसी और स्टोर' : 'Local Pharmacy & Store';
 
   return (
     <div className="space-y-3">

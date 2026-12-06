@@ -6,7 +6,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import type { AppLanguage } from '@/types/intent';
 
 const LANGUAGES: { code: AppLanguage; label: string }[] = [
-  { code: 'bn', label: 'বাংলা' },
   { code: 'hi', label: 'हिन्दी' },
   { code: 'en', label: 'English' },
 ];

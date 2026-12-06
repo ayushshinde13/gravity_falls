@@ -41,17 +41,11 @@ const YES_WORDS = new Set([
   'haanji',
   'hanji',
   'ha',
-  'hyan',
-  'hya',
   'okay',
   'ok',
   'ji',
   'thik',
   'theek',
-  'হ্যাঁ',
-  'হ্যা',
-  'হাঁ',
-  'হ্যাঁজি',
   'जी',
   'हाँ',
   'हां',
@@ -59,13 +53,11 @@ const YES_WORDS = new Set([
 ]);
 
 const YES_PHRASES = [
-  'thik ache',
-  'thik aache',
-  'theek ache',
   'theek hai',
-  'ঠিক আছে',
-  'ঠিক আচে',
-  'ঠিক হে',
+  'thik hai',
+  'bilkul',
+  'kar do',
+  'bhej do',
   'ठीक है',
   'सब ठीक है',
   'जी हां',
@@ -79,16 +71,9 @@ const NO_WORDS = new Set([
   'naa',
   'nahi',
   'nahin',
-  'thak',
   'stop',
   'ruko',
-  'thamo',
-  'না',
-  'নাহ',
-  'নয়',
-  'থাক',
-  'বাতিল',
-  'রদ্দ',
+  'mat',
   'नहीं',
   'ना',
   'रद्द',
@@ -98,14 +83,10 @@ const NO_WORDS = new Set([
 
 const NO_PHRASES = [
   'not now',
-  'dorkar nei',
-  'lagbe na',
   'chahiye nahi',
   'nahi chahiye',
-  'লাগবে না',
-  'দরকার নেই',
+  'mat karo',
   'नहीं चाहिए',
-  'বাতিল করো',
   'रद्द करो',
 ];
 
@@ -173,33 +154,33 @@ const DEFAULT_CONTACTS: FallbackContact[] = [
   {
     name: 'Rahul',
     relation: 'Son',
-    phone: '+91 98310 12345',
-    phoneMask: '+91 98310 •••45',
-    aliases: ['rahul', 'chele', 'beta', 'son', 'রাহুল', 'राहुल'],
+    phone: '+91 98110 12345',
+    phoneMask: '+91 98110 •••45',
+    aliases: ['rahul', 'beta', 'son', 'बेटा', 'राहुल'],
     isEmergency: true,
   },
   {
     name: 'Riya',
     relation: 'Daughter',
-    phone: '+91 98300 54321',
-    phoneMask: '+91 98300 •••21',
-    aliases: ['riya', 'riyah', 'meye', 'beti', 'daughter', 'রিয়া', 'रिया'],
+    phone: '+91 98100 54321',
+    phoneMask: '+91 98100 •••21',
+    aliases: ['riya', 'riyah', 'beti', 'daughter', 'बेटी', 'रिया'],
     isEmergency: true,
   },
   {
-    name: 'Dr. Sen',
+    name: 'Dr. Sharma',
     relation: 'Neighbour & Family Doctor',
-    phone: '+91 98301 98765',
-    phoneMask: '+91 98301 •••65',
-    aliases: ['dr sen', 'sen', 'doctor', 'daktar', 'neighbour', 'ডাক্তার', 'डॉक्टर'],
+    phone: '+91 98101 98765',
+    phoneMask: '+91 98101 •••65',
+    aliases: ['dr sharma', 'sharma', 'doctor', 'neighbour', 'डॉक्टर'],
     isEmergency: true,
   },
   {
     name: 'Ananya',
     relation: 'Niece',
-    phone: '+91 98304 11223',
-    phoneMask: '+91 98304 •••23',
-    aliases: ['ananya', 'অনন্যা', 'अनन्या'],
+    phone: '+91 98104 11223',
+    phoneMask: '+91 98104 •••23',
+    aliases: ['ananya', 'अनन्या'],
     isEmergency: false,
   },
 ];
@@ -208,12 +189,12 @@ const DEFAULT_FAVOURITES: FallbackFavourite[] = [
   {
     label: 'BP & Sugar Medicines (Metformin & Amlodipine)',
     price: 540,
-    aliases: ['bp', 'sugar', 'medicine', 'medicines', 'oshudh', 'dawai', 'metformin', 'amlodipine', 'ওষুধ', 'दवाई'],
+    aliases: ['bp', 'sugar', 'medicine', 'medicines', 'dawai', 'metformin', 'amlodipine', 'दवाई'],
   },
   {
-    label: 'Milk, Brown Bread & Darjeeling Tea',
+    label: 'Milk, Brown Bread & Masala Chai',
     price: 210,
-    aliases: ['milk', 'bread', 'tea', 'groceries', 'dudh', 'cha', 'chai', 'দুধ', 'চা', 'রুটি', 'चाय', 'दूध'],
+    aliases: ['milk', 'bread', 'tea', 'groceries', 'dudh', 'doodh', 'chai', 'चाय', 'दूध'],
   },
   {
     label: 'Adult Care Pack & Sanitizer Wipes',
@@ -223,34 +204,26 @@ const DEFAULT_FAVOURITES: FallbackFavourite[] = [
   {
     label: 'Eye Drops & Asthma Inhaler',
     price: 320,
-    aliases: ['eye', 'drops', 'inhaler', 'chokh', 'asthma'],
+    aliases: ['eye', 'drops', 'inhaler', 'asthma'],
   },
 ];
 
-const KOLKATA_DESTINATIONS = [
-  { name: 'Howrah Station', baseFare: 180, aliases: ['howrah', 'station', 'হাওড়া', 'স্টেশন', 'हावड़ा'] },
-  { name: 'Sealdah Station', baseFare: 140, aliases: ['sealdah', 'শিয়ালদহ', 'सियालदह'] },
-  { name: 'Kolkata Airport', baseFare: 420, aliases: ['airport', 'dumdum', 'dum dum', 'এয়ারপোর্ট', 'एयरपोर्ट'] },
-  { name: 'Park Street', baseFare: 130, aliases: ['park street', 'পার্ক', 'पार्क स्ट्रीट'] },
-  { name: 'Apollo Hospital', baseFare: 210, aliases: ['apollo', 'amri', 'hospital', 'হাসপাতাল', 'अस्पताल'] },
-  { name: 'Salt Lake', baseFare: 220, aliases: ['salt lake', 'sector v', 'সল্ট লেক', 'सॉल्ट लेक'] },
-  { name: 'Kalighat Temple', baseFare: 90, aliases: ['kalighat', 'temple', 'কালীঘাট', 'कालीघाट'] },
-  { name: 'Gariahat Market', baseFare: 70, aliases: ['gariahat', 'market', 'গড়িয়াহাট', 'মার্কেট'] },
+const INDIA_DESTINATIONS = [
+  { name: 'Railway Station', baseFare: 180, aliases: ['station', 'railway station', 'train station', 'स्टेशन', 'रेलवे स्टेशन'] },
+  { name: 'Metro Station', baseFare: 120, aliases: ['metro', 'metro station', 'bus stand', 'isbt', 'मेट्रो', 'बस स्टैंड'] },
+  { name: 'Airport', baseFare: 420, aliases: ['airport', 'international airport', 'domestic airport', 'एयरपोर्ट', 'हवाई अड्डा'] },
+  { name: 'City Hospital', baseFare: 210, aliases: ['apollo', 'aiims', 'max hospital', 'hospital', 'अस्पताल'] },
+  { name: 'Temple / Mandir', baseFare: 110, aliases: ['temple', 'mandir', 'gurudwara', 'मंदिर'] },
+  { name: 'Local Market', baseFare: 95, aliases: ['market', 'bazar', 'bazaar', 'mandi', 'मार्केट', 'बाज़ार', 'बाजार'] },
+  { name: 'Bank / Post Office', baseFare: 100, aliases: ['bank', 'post office', 'बैंक', 'डाकघर'] },
+  { name: 'Shopping Mall', baseFare: 150, aliases: ['mall', 'city center', 'shopping mall', 'मॉल'] },
 ];
 
-function detectLanguage(transcript: string, fallback: 'bn' | 'hi' | 'en'): 'bn' | 'hi' | 'en' {
+function detectLanguage(transcript: string, fallback: 'hi' | 'en'): 'hi' | 'en' {
   const text = transcript.toLowerCase();
   if (
-    /[\u0980-\u09FF]/.test(transcript) ||
-    /\b(ami|bari|jabo|korbo|hochhe|ekta|dorkar|lagbe|oshudh|sokal|shokal|mone|khete|korun|kothay|protidin|tay)\b/i.test(
-      text
-    )
-  ) {
-    return 'bn';
-  }
-  if (
     /[\u0900-\u097F]/.test(transcript) ||
-    /\b(mujhe|kripya|bhejo|chahiye|karna|dawai|parivar|kahan|kitne|baje|bijli|mera|meri|aap|karo)\b/i.test(
+    /\b(mujhe|kripya|bhejo|chahiye|karna|dawai|parivar|kahan|kitne|baje|bijli|mera|meri|aap|karo|jaana|jana|hai|nahi|haan|thik|theek)\b/i.test(
       text
     )
   ) {
@@ -261,7 +234,7 @@ function detectLanguage(transcript: string, fallback: 'bn' | 'hi' | 'en'): 'bn' 
 
 function detectDestination(text: string): { name: string; baseFare: number } | null {
   const lower = text.toLowerCase();
-  for (const dest of KOLKATA_DESTINATIONS) {
+  for (const dest of INDIA_DESTINATIONS) {
     if (dest.aliases.some((a) => lower.includes(a))) {
       return { name: dest.name, baseFare: dest.baseFare };
     }
@@ -275,19 +248,15 @@ function detectAcPreference(text: string): boolean | undefined {
     lower.includes('non-ac') ||
     lower.includes('non ac') ||
     lower.includes('without ac') ||
-    lower.includes('ac lagbe na') ||
-    lower.includes('ac nai') ||
     lower.includes('ac nahi') ||
-    lower.includes('এসি লাগবে না') ||
-    lower.includes('নন-এসি') ||
-    lower.includes('নন এসি') ||
+    lower.includes('bina ac') ||
     lower.includes('एसी नहीं') ||
     lower.includes('नॉन एसी') ||
     lower.includes('नॉन-एसी')
   ) {
     return false;
   }
-  if (/\bac\b/i.test(lower) || lower.includes('এসি') || lower.includes('एसी')) {
+  if (/\bac\b/i.test(lower) || lower.includes('एसी')) {
     return true;
   }
   return undefined;
@@ -295,29 +264,29 @@ function detectAcPreference(text: string): boolean | undefined {
 
 function detectMedicine(text: string): string | undefined {
   const lower = text.toLowerCase();
-  if (lower.includes('bp') || lower.includes('pressure') || lower.includes('amlodipine') || lower.includes('প্রেসার') || lower.includes('बीपी')) {
+  if (lower.includes('bp') || lower.includes('pressure') || lower.includes('amlodipine') || lower.includes('बीपी')) {
     return 'BP Tablet (Amlodipine)';
   }
-  if (lower.includes('sugar') || lower.includes('metformin') || lower.includes('diabetes') || lower.includes('insulin') || lower.includes('সুগার') || lower.includes('শুगर')) {
+  if (lower.includes('sugar') || lower.includes('metformin') || lower.includes('diabetes') || lower.includes('insulin') || lower.includes('शुगर')) {
     return 'Sugar Tablet (Metformin)';
   }
-  if (lower.includes('vitamin') || lower.includes('ভিটামিন') || lower.includes('विटामिन')) {
+  if (lower.includes('vitamin') || lower.includes('विटामिन')) {
     return 'Vitamin D';
   }
   return undefined;
 }
 
 function detectTime(text: string): string | undefined {
-  const timeMatch = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|tay|ta|baje|টা|বাজে|बजे))/i);
+  const timeMatch = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|बजे))/i);
   if (timeMatch) return timeMatch[1].trim();
   const lower = text.toLowerCase();
-  if (lower.includes('shokal') || lower.includes('sokal') || lower.includes('morning') || lower.includes('সকাল') || lower.includes('सुबह')) {
+  if (lower.includes('morning') || lower.includes('subah') || lower.includes('सुबह')) {
     return '8:00 AM';
   }
-  if (lower.includes('raat') || lower.includes('night') || lower.includes('রাত') || lower.includes('रात')) {
+  if (lower.includes('raat') || lower.includes('night') || lower.includes('रात')) {
     return '9:00 PM';
   }
-  if (lower.includes('evening') || lower.includes('sandhya') || lower.includes('shaam') || lower.includes('সন্ধ্যা') || lower.includes('शाम')) {
+  if (lower.includes('evening') || lower.includes('shaam') || lower.includes('शाम')) {
     return '6:00 PM';
   }
   return undefined;
@@ -384,35 +353,29 @@ function matchFavourites(text: string, favourites: FallbackFavourite[]): Fallbac
   return matched;
 }
 
-function askQuestion(missingField: string, lang: 'bn' | 'hi' | 'en'): string {
-  const map: Record<string, Record<'bn' | 'hi' | 'en', string>> = {
+function askQuestion(missingField: string, lang: 'hi' | 'en'): string {
+  const map: Record<string, Record<'hi' | 'en', string>> = {
     drop: {
-      bn: 'Apni kothay jaben?',
       hi: 'Aap kahan jana chahte hain?',
       en: 'Where would you like to go?',
     },
     ac: {
-      bn: 'AC cab neben na non-AC cab?',
       hi: 'AC cab chahiye ya non-AC cab?',
       en: 'Would you like an AC cab or a Non-AC cab?',
     },
     contactName: {
-      bn: 'Poribarer kake phone korbo?',
       hi: 'Parivar mein kise phone lagaaun?',
       en: 'Who would you like me to call?',
     },
     medicine: {
-      bn: 'Kon oshudher kotha mone koriye debo?',
       hi: 'Kis dawai ka reminder lagaaun?',
       en: 'Which medicine should I remind you about?',
     },
     time: {
-      bn: 'Kotar somoy reminder debo?',
       hi: 'Kitne baje ka reminder set karoon?',
       en: 'At what time should I set the reminder?',
     },
     items: {
-      bn: 'Saved talika theke kon jinish order korbo?',
       hi: 'Saved list se kaun-sa saman order karoon?',
       en: 'Which saved essentials would you like to order?',
     },
@@ -423,18 +386,15 @@ function askQuestion(missingField: string, lang: 'bn' | 'hi' | 'en'): string {
 function formatReadbackReply(
   task: ActiveTaskId,
   slots: Record<string, any>,
-  lang: 'bn' | 'hi' | 'en',
+  lang: 'hi' | 'en',
   context: FallbackContext
 ): string {
   switch (task) {
     case 'book_cab': {
       const pickup = slots.pickup || context.userHome || 'Home';
-      const drop = slots.drop || 'Station';
+      const drop = slots.drop || 'Railway Station';
       const acStr = slots.ac ? 'AC' : 'Non-AC';
       const finalFare = slots.fareEstimate ?? 180;
-      if (lang === 'bn') {
-        return `${pickup} theke ${drop}, ${acStr} cab, bhara proy ₹${finalFare}. Ami ki book kore debo?`;
-      }
       if (lang === 'hi') {
         return `${pickup} se ${drop}, ${acStr} cab, kiraya lagbhag ₹${finalFare}. Kya main book kar doon?`;
       }
@@ -442,21 +402,15 @@ function formatReadbackReply(
     }
     case 'pay_bill': {
       const amount = slots.amount ?? 1420;
-      const consumerId = slots.consumerId || context.userConsumerId || 'CESC-700019';
-      if (lang === 'bn') {
-        return `Apnar CESC bill-er poriman ₹${amount}. Consumer ID ${consumerId}. Ami ki eita pay kore debo?`;
-      }
+      const consumerId = slots.consumerId || context.userConsumerId || 'EB-700019';
       if (lang === 'hi') {
-        return `Aapka CESC bill ₹${amount} hai. Consumer ID ${consumerId}. Kya main bhugtan kar doon?`;
+        return `Aapka bijli bill ₹${amount} hai. Consumer ID ${consumerId}. Kya main bhugtan kar doon?`;
       }
-      return `Your CESC electricity bill is ₹${amount} for consumer ${consumerId}. Should I pay it now?`;
+      return `Your electricity bill is ₹${amount} for consumer ${consumerId}. Should I pay it now?`;
     }
     case 'set_reminder': {
       const medicine = slots.medicine || 'Medicine';
       const time = slots.time || '8:00 AM';
-      if (lang === 'bn') {
-        return `Protidin ${time}-e ${medicine} khawar reminder set korbo?`;
-      }
       if (lang === 'hi') {
         return `Har roz ${time} baje ${medicine} lene ka reminder set karein?`;
       }
@@ -465,9 +419,6 @@ function formatReadbackReply(
     case 'call_contact': {
       const contactName = slots.contactName || 'Contact';
       const relation = slots.relation || 'Family';
-      if (lang === 'bn') {
-        return `${contactName}-ke (${relation}) ekhon phone korbo?`;
-      }
       if (lang === 'hi') {
         return `${contactName} (${relation}) ko abhi call milayein?`;
       }
@@ -476,17 +427,13 @@ function formatReadbackReply(
     case 'order_items': {
       const items = Array.isArray(slots.items) ? slots.items.join(', ') : '';
       const total = slots.totalEstimate ?? 0;
-      if (lang === 'bn') {
-        return `Apnar dorkari jinish (${items}), mot bhara ₹${total}. Ami ki order kore debo?`;
-      }
       if (lang === 'hi') {
         return `Aapki zaroori cheezein (${items}), kul ₹${total}. Kya main order kar doon?`;
       }
       return `Order ${items} for approximately ₹${total}. Shall I place this order?`;
     }
     case 'send_sos': {
-      if (lang === 'bn') return 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.';
-      if (lang === 'hi') return 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.';
+      if (lang === 'hi') return 'Rahul aur aapke padosi ko abhi emergency alert bhejein? Haan bolein.';
       return 'Send help alert to Rahul and your neighbour now? Say yes.';
     }
   }
@@ -495,7 +442,7 @@ function formatReadbackReply(
 function finalizeTaskState(
   task: ActiveTaskId,
   slots: Record<string, any>,
-  lang: 'bn' | 'hi' | 'en',
+  lang: 'hi' | 'en',
   context: FallbackContext
 ): LlmUnderstandOutput {
   if (task === 'book_cab') {
@@ -591,7 +538,7 @@ function applyCorrection(
     const nextAc = ac !== undefined ? ac : existingSlots.ac;
     const baseFare =
       dest?.baseFare ??
-      KOLKATA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
+      INDIA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
       180;
     return {
       ...existingSlots,
@@ -663,7 +610,7 @@ function fillMissingField(
       nextSlots.ac = ac;
       const baseFare =
         dest?.baseFare ??
-        KOLKATA_DESTINATIONS.find((d) => d.name === nextSlots.drop)?.baseFare ??
+        INDIA_DESTINATIONS.find((d) => d.name === nextSlots.drop)?.baseFare ??
         180;
       nextSlots.fareEstimate = ac ? baseFare + 40 : baseFare;
     }
@@ -726,7 +673,7 @@ function fillMissingField(
 
 export function keywordFallback(
   transcript: string,
-  language: 'bn' | 'hi' | 'en' = 'en',
+  language: 'hi' | 'en' = 'en',
   context: FallbackContext = {}
 ): LlmUnderstandOutput {
   const text = transcript.toLowerCase();
@@ -747,7 +694,7 @@ export function keywordFallback(
         task: activeTask,
         slots: activeSlots,
         missingField: null,
-        replyText: lang === 'bn' ? 'Hoye geche!' : lang === 'hi' ? 'Ho gaya!' : 'Done!',
+        replyText: lang === 'hi' ? 'Ho gaya!' : 'Done!',
         needsConfirmation: false,
       };
     }
@@ -770,12 +717,7 @@ export function keywordFallback(
         task: 'unknown',
         slots: {},
         missingField: null,
-        replyText:
-          lang === 'bn'
-            ? 'Thik ache, cancel kora holo.'
-            : lang === 'hi'
-              ? 'Theek hai, radd kar diya gaya.'
-              : 'Okay, cancelled.',
+        replyText: lang === 'hi' ? 'Theek hai, radd kar diya gaya.' : 'Okay, cancelled.',
         needsConfirmation: false,
       };
     }
@@ -787,11 +729,9 @@ export function keywordFallback(
       slots: activeSlots,
       missingField: null,
       replyText:
-        lang === 'bn'
-          ? 'Bujhte parini. Confirm korte Haan bolun ba batil korte Na bolun.'
-          : lang === 'hi'
-            ? 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.'
-            : "I didn't catch that. Please say yes to confirm or no to cancel.",
+        lang === 'hi'
+          ? 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.'
+          : "I didn't catch that. Please say yes to confirm or no to cancel.",
       needsConfirmation: true,
     };
   }
@@ -802,7 +742,7 @@ export function keywordFallback(
     const activeSlots = context.multiTurn.existingSlots || {};
     const field = context.multiTurn.missingField;
 
-    // Allow "AC lagbe na" / "non-AC" to answer AC question instead of cancelling
+    // Allow "AC nahi" / "non-AC" to answer AC question instead of cancelling
     const isNegativeAcAnswer =
       activeTask === 'book_cab' && field === 'ac' && detectAcPreference(transcript) !== undefined;
 
@@ -812,12 +752,7 @@ export function keywordFallback(
         task: 'unknown',
         slots: {},
         missingField: null,
-        replyText:
-          lang === 'bn'
-            ? 'Thik ache, cancel kora holo.'
-            : lang === 'hi'
-              ? 'Theek hai, radd kar diya gaya.'
-              : 'Okay, cancelled.',
+        replyText: lang === 'hi' ? 'Theek hai, radd kar diya gaya.' : 'Okay, cancelled.',
         needsConfirmation: false,
       };
     }
@@ -834,24 +769,19 @@ export function keywordFallback(
     text.includes('fallen') ||
     text.includes('fall') ||
     text.includes('bachao') ||
-    text.includes('banchao') ||
-    text.includes('sahajyo') ||
     text.includes('alert') ||
-    text.includes('বিপদ') ||
-    text.includes('বাঁচাও') ||
-    text.includes('সাহায্য') ||
     text.includes('मदद') ||
     text.includes('बचाओ')
   ) {
     const emergencyNames = contacts.filter((c) => c.isEmergency).map((c) => c.name);
     const contactsNotified =
-      emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Neighbour (Dr. Sen)'];
+      emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Neighbour (Dr. Sharma)'];
 
     return {
       language: lang,
       task: 'send_sos',
       slots: {
-        locationLabel: context.userHome || 'Gariahat, Kolkata',
+        locationLabel: context.userHome || 'Green Park, New Delhi',
         contactsNotified,
       },
       missingField: null,
@@ -866,9 +796,6 @@ export function keywordFallback(
     text.includes('taxi') ||
     text.includes('gari') ||
     text.includes('ride') ||
-    text.includes('ট্যাক্সি') ||
-    text.includes('গাড়ি') ||
-    text.includes('ক্যাব') ||
     text.includes('टैक्सी') ||
     text.includes('गाड़ी') ||
     text.includes('कैब')
@@ -888,21 +815,18 @@ export function keywordFallback(
     return finalizeTaskState('book_cab', cabSlots, lang, context);
   }
 
-  // 3. Pay Bill (CESC)
+  // 3. Pay Bill
   if (
     text.includes('bill') ||
-    text.includes('cesc') ||
+    text.includes('bbps') ||
     text.includes('current') ||
     text.includes('bijli') ||
     text.includes('electric') ||
-    text.includes('কারেন্ট') ||
-    text.includes('বিল') ||
-    text.includes('বিদ্যুৎ') ||
     text.includes('बिजली')
   ) {
     const slots = {
-      provider: 'CESC Limited (Kolkata)',
-      consumerId: context.userConsumerId || 'CESC-700019',
+      provider: 'State Electricity Board (BBPS)',
+      consumerId: context.userConsumerId || 'EB-700019',
       amount: 1420,
     };
     return finalizeTaskState('pay_bill', slots, lang, context);
@@ -914,11 +838,8 @@ export function keywordFallback(
     text.includes('remind') ||
     text.includes('medicine') ||
     text.includes('tablet') ||
-    text.includes('oshudh') ||
     text.includes('dawai') ||
-    text.includes('মনে') ||
-    text.includes('রিমাইন্ডার') ||
-    text.includes('দাওয়াই') ||
+    text.includes('दवाई') ||
     text.includes('याद')
   ) {
     const medicine = detectMedicine(transcript);
@@ -934,9 +855,6 @@ export function keywordFallback(
     text.includes('call') ||
     text.includes('phone') ||
     text.includes('ring') ||
-    text.includes('ফোন') ||
-    text.includes('কল') ||
-    text.includes('ডাক্তার') ||
     text.includes('कॉल') ||
     text.includes('फोन')
   ) {
@@ -956,11 +874,6 @@ export function keywordFallback(
     text.includes('order') ||
     text.includes('reorder') ||
     text.includes('buy') ||
-    text.includes('kinte') ||
-    text.includes('kena') ||
-    text.includes('খাবার') ||
-    text.includes('কেনা') ||
-    text.includes('অর্ডার') ||
     text.includes('खरीद') ||
     text.includes('ऑर्डर')
   ) {
@@ -980,17 +893,14 @@ export function keywordFallback(
     !context.multiTurn?.inConfirmationPhase &&
     !context.multiTurn?.existingTask &&
     (isExplicitYes(transcript) ||
-      /\b(hello|hi|hey|namaskar|namaste|nomoshkar|sahayak|service|services|help)\b/i.test(text) ||
-      text.includes('নমস্কার') ||
+      /\b(hello|hi|hey|namaskar|namaste|sahayak|service|services|help)\b/i.test(text) ||
       text.includes('नमस्ते') ||
       text.includes('नमस्कार'))
   ) {
     const serviceMenuReply =
-      lang === 'bn'
-        ? 'Apni kon service chan? Bolun — cab book, CESC bijli bill dewa, poribar-ke phone, oshudher reminder, product order, na emergency alert?'
-        : lang === 'hi'
-          ? 'Aap kaunsi seva chahte hain? Batayein — cab book, CESC bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
-          : 'Which service would you like? You can ask me to book a cab, pay your CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.';
+      lang === 'hi'
+        ? 'Aap kaunsi seva chahte hain? Batayein — cab book, bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
+        : 'Which service would you like? You can ask me to book a cab, pay your electricity bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.';
 
     return {
       language: lang,
@@ -1004,11 +914,9 @@ export function keywordFallback(
 
   // Unknown fallback
   const unknownReply =
-    lang === 'bn'
-      ? 'Ami bujhte parini. Apni cab, bill, reminder ba emergency SOS bolte paren.'
-      : lang === 'hi'
-        ? 'Main samajh nahi paya. Aap cab, bill, reminder ya emergency SOS keh sakte hain.'
-        : "I didn't quite catch that. You can ask to book a cab, pay a bill, set a reminder, or call for help.";
+    lang === 'hi'
+      ? 'Main samajh nahi paya. Aap cab, bill, reminder ya emergency SOS keh sakte hain.'
+      : "I didn't quite catch that. You can ask to book a cab, pay a bill, set a reminder, or call for help.";
 
   return {
     language: lang,

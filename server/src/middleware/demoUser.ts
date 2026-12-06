@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { User, IUser } from '../models/User.js';
 
-export const FIXED_DEMO_USER_ID = 'demo_user_kolkata';
+export const FIXED_DEMO_USER_ID = 'demo_user_india';
 
 declare global {
   namespace Express {
@@ -19,10 +19,10 @@ export async function demoUser(req: Request, res: Response, next: NextFunction):
     if (!user) {
       user = new User({
         _id: FIXED_DEMO_USER_ID,
-        name: 'Demo User (Gariahat)',
-        preferredLanguage: 'bn',
-        homeAddress: 'Gariahat, Kolkata',
-        cescConsumerId: 'CESC-700019',
+        name: 'Demo User (India)',
+        preferredLanguage: 'en',
+        homeAddress: 'Green Park, New Delhi',
+        cescConsumerId: 'EB-700019',
         voiceRate: 0.86,
       });
     }
@@ -30,10 +30,10 @@ export async function demoUser(req: Request, res: Response, next: NextFunction):
   } catch {
     req.user = {
       _id: FIXED_DEMO_USER_ID,
-      name: 'Demo User (Gariahat)',
-      preferredLanguage: 'bn',
-      homeAddress: 'Gariahat, Kolkata',
-      cescConsumerId: 'CESC-700019',
+      name: 'Demo User (India)',
+      preferredLanguage: 'en',
+      homeAddress: 'Green Park, New Delhi',
+      cescConsumerId: 'EB-700019',
       voiceRate: 0.86,
     } as any;
   }

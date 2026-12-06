@@ -10,8 +10,8 @@ export interface MockBillPayment {
 
 export function mockPayBill(consumerId: string, amount: number): MockBillPayment {
   return {
-    receiptId: `CESC-REC-${Math.floor(100000 + Math.random() * 900000)}`,
-    provider: 'CESC Limited (Kolkata)',
+    receiptId: `BBPS-REC-${Math.floor(100000 + Math.random() * 900000)}`,
+    provider: 'State Electricity Board (BBPS)',
     consumerId,
     amount,
     paidAt: new Date().toISOString(),

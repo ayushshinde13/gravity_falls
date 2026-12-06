@@ -11,7 +11,6 @@ interface UseSpeechSynthesisOptions {
 }
 
 export interface VoiceInventory {
-  bnFound: boolean;
   hiFound: boolean;
   enFound: boolean;
   voiceNames: string[];
@@ -141,17 +140,6 @@ export function useSpeechSynthesis(options?: UseSpeechSynthesisOptions) {
           v.lang.toLowerCase().replace('_', '-').startsWith(localePrefix.toLowerCase())
         );
 
-      if (lang === 'bn') {
-        return (
-          findByLocale('bn-in') ??
-          findByLocale('bn') ??
-          findByLocale('hi-in') ??
-          findByLocale('hi') ??
-          findByLocale('en-in') ??
-          voices[0]
-        );
-      }
-
       if (lang === 'hi') {
         return (
           findByLocale('hi-in') ??
@@ -213,7 +201,7 @@ export function useSpeechSynthesis(options?: UseSpeechSynthesisOptions) {
           utterance.voice = voice;
           utterance.lang = voice.lang;
         } else {
-          utterance.lang = language === 'bn' ? 'bn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+          utterance.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
         }
 
         utterance.rate = voiceRate;
@@ -338,11 +326,9 @@ export function useSpeechSynthesis(options?: UseSpeechSynthesisOptions) {
   }, [cancelSpeech]);
 
   const getVoiceInventory = useCallback((): VoiceInventory => {
-    const bnFound = voices.some((v) => v.lang.toLowerCase().startsWith('bn'));
     const hiFound = voices.some((v) => v.lang.toLowerCase().startsWith('hi'));
     const enFound = voices.some((v) => v.lang.toLowerCase().startsWith('en'));
     return {
-      bnFound,
       hiFound,
       enFound,
       voiceNames: voices.map((v) => `${v.name} (${v.lang})`),

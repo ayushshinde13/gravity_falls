@@ -20,8 +20,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-      if (saved === 'bn' || saved === 'hi' || saved === 'en') {
+      if (saved === 'hi' || saved === 'en') {
         setLanguageState(saved);
+      } else if (saved === 'bn') {
+        window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
       }
     } catch {
       // Ignore storage errors in restricted environments
@@ -29,7 +31,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = language === 'bn' ? 'bn-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+    document.documentElement.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
   }, [language]);
 
   const setLanguage = useCallback((lang: AppLanguage) => {

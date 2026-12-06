@@ -16,18 +16,11 @@ export function SosCard({ data, onConfirm, onCancel }: SosCardProps) {
   const { language, content } = useLanguage();
 
   const sosPrompt =
-    language === 'bn'
-      ? 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.'
-      : language === 'hi'
-        ? 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.'
-        : 'Send help alert to Rahul and your neighbour now? Say yes.';
+    language === 'hi'
+      ? 'Rahul aur aapke padosi ko abhi emergency alert bhejein? Haan bolein.'
+      : 'Send help alert to Rahul and your neighbour now? Say yes.';
 
-  const sendAlertLabel =
-    language === 'bn'
-      ? 'অ্যালার্ট পাঠান'
-      : language === 'hi'
-        ? 'अलर्ट भेजें'
-        : 'Send alert';
+  const sendAlertLabel = language === 'hi' ? 'अलर्ट भेजें' : 'Send alert';
 
   return (
     <div className="overflow-hidden rounded-2xl border-2 border-[#B3261E] bg-[#FFFFFF] shadow-lg">
@@ -51,11 +44,11 @@ export function SosCard({ data, onConfirm, onCancel }: SosCardProps) {
         <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3 text-[18px] text-[#1A1A17]">
           <p>
             <strong>{content.demo.labels.location}:</strong>{' '}
-            {data?.locationLabel ?? 'Gariahat, Kolkata'}
+            {data?.locationLabel ?? 'Green Park, New Delhi'}
           </p>
           <p className="mt-1">
             <strong>{content.demo.labels.contactsNotified}:</strong>{' '}
-            {data?.contactsNotified?.join(', ') ?? 'Rahul, Neighbour (Dr. Sen)'}
+            {data?.contactsNotified?.join(', ') ?? 'Rahul, Neighbour (Dr. Sharma)'}
           </p>
         </div>
 

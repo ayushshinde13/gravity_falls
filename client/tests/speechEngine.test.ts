@@ -325,10 +325,8 @@ describe('WisprEngine real class protocol, audio routing, and lifecycle', () => 
     assert.deepEqual(buildWisprLanguageList({ language: 'en', overrideLocale: 'hi-IN' }), [
       'hi',
       'en',
-      'bn',
     ]);
-    assert.deepEqual(buildWisprLanguageList({ language: 'en', overrideLocale: 'bn-IN' }), [
-      'bn',
+    assert.deepEqual(buildWisprLanguageList({ language: 'hi', overrideLocale: 'en-IN' }), [
       'en',
       'hi',
     ]);
@@ -347,7 +345,7 @@ describe('WisprEngine real class protocol, audio routing, and lifecycle', () => 
 
       const startPayload = JSON.parse(createdSockets[0].sentMessages[0]);
       assert.equal(startPayload.type, 'start');
-      assert.deepEqual(startPayload.language, ['hi', 'en', 'bn']);
+      assert.deepEqual(startPayload.language, ['hi', 'en']);
 
       assert.equal(audioSpies.gainCreated, true);
       assert.equal(audioSpies.gainValue, 0);
@@ -565,12 +563,11 @@ describe('WisprEngine real class protocol, audio routing, and lifecycle', () => 
 
 describe('DeepgramEngine & Murf TTS Client Helpers', () => {
   it('resolves Deepgram language parameter honoring overrideLocale', () => {
-    assert.equal(resolveDeepgramLanguageParam({ language: 'bn' }), 'bn-IN');
     assert.equal(resolveDeepgramLanguageParam({ language: 'hi' }), 'hi-IN');
     assert.equal(resolveDeepgramLanguageParam({ language: 'en' }), 'en-IN');
     assert.equal(resolveDeepgramLanguageParam({ language: 'mixed' }), 'multi');
     assert.equal(
-      resolveDeepgramLanguageParam({ language: 'bn', overrideLocale: 'hi-IN' }),
+      resolveDeepgramLanguageParam({ language: 'en', overrideLocale: 'hi-IN' }),
       'hi-IN'
     );
   });
@@ -613,7 +610,7 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
         onError: (err) => errors.push(err),
       });
 
-      await assert.rejects(() => engine.start({ language: 'bn' }));
+      await assert.rejects(() => engine.start({ language: 'hi' }));
       assert.equal(errors.length, 1);
       assert.equal(errors[0].type, 'token-error');
     } finally {
@@ -681,8 +678,8 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          transcript: 'Howrah station jabo',
-          alternatives: ['Howrah station jabo'],
+          transcript: 'Railway station jana hai',
+          alternatives: ['Railway station jana hai'],
           confidence: 0.92,
         }),
       };
@@ -697,7 +694,7 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
         onError: () => {},
       });
 
-      await engine.start({ language: 'bn' });
+      await engine.start({ language: 'hi' });
       assert.equal(engine.isListening(), true);
 
       // Simulate active speech frame above RMS threshold
@@ -710,9 +707,9 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
       await new Promise((r) => setTimeout(r, 20));
 
       assert.equal(interims.length, 1);
-      assert.ok(transcribeUrl.includes('/api/voice/transcribe?language=bn-IN'));
+      assert.ok(transcribeUrl.includes('/api/voice/transcribe?language=hi-IN'));
       assert.equal(finals.length, 1);
-      assert.equal(finals[0].transcript, 'Howrah station jabo');
+      assert.equal(finals[0].transcript, 'Railway station jana hai');
       assert.equal(finals[0].confidence, 0.92);
     } finally {
       if (prevWindow === undefined) delete g.window;
@@ -732,7 +729,7 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
         status: 200,
         json: async () => ({ audioBase64: 'SUQzBAAAAAA=', mimeType: 'audio/mpeg' }),
       });
-      const okResult = await fetchMurfTtsAudio('Namaskar', 'bn', 0.86);
+      const okResult = await fetchMurfTtsAudio('Namaskar', 'hi', 0.86);
       assert.equal(okResult.audioSrc, 'data:audio/mpeg;base64,SUQzBAAAAAA=');
 
       g.fetch = async () => ({
@@ -740,7 +737,7 @@ describe('DeepgramEngine & Murf TTS Client Helpers', () => {
         status: 502,
         json: async () => ({ error: 'rejected' }),
       });
-      const fallbackResult = await fetchMurfTtsAudio('Namaskar', 'bn', 0.86);
+      const fallbackResult = await fetchMurfTtsAudio('Namaskar', 'hi', 0.86);
       assert.equal(fallbackResult.audioSrc, null);
       assert.equal(fallbackResult.unavailableStatus, 502);
     } finally {

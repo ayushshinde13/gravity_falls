@@ -2,8 +2,8 @@ export function cn(...inputs: Array<string | false | null | undefined>): string 
   return inputs.filter(Boolean).join(' ');
 }
 
-export function formatTimeNow(locale: 'bn' | 'hi' | 'en'): string {
-  const map = { bn: 'bn-IN', hi: 'hi-IN', en: 'en-IN' } as const;
+export function formatTimeNow(locale: 'hi' | 'en'): string {
+  const map = { hi: 'hi-IN', en: 'en-IN' } as const;
   try {
     return new Intl.DateTimeFormat(map[locale], {
       hour: 'numeric',

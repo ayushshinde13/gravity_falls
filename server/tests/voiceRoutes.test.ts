@@ -71,8 +71,8 @@ describe('Voice Routes (Deepgram STT & Murf TTS)', () => {
             results: {
               channels: [
                 {
-                  detected_language: 'bn',
-                  alternatives: [{ transcript: 'Howrah station jabo', confidence: 0.94 }],
+                  detected_language: 'hi',
+                  alternatives: [{ transcript: 'Railway station jana hai', confidence: 0.94 }],
                 },
               ],
             },
@@ -85,7 +85,7 @@ describe('Voice Routes (Deepgram STT & Murf TTS)', () => {
 
     try {
       const wavSample = Buffer.alloc(64, 1);
-      const res = await requestVoice('/api/voice/transcribe?language=bn-IN', {
+      const res = await requestVoice('/api/voice/transcribe?language=hi-IN', {
         method: 'POST',
         headers: { 'Content-Type': 'audio/wav' },
         body: wavSample,
@@ -93,9 +93,9 @@ describe('Voice Routes (Deepgram STT & Murf TTS)', () => {
 
       assert.equal(res.status, 200);
       assert.ok(capturedUrl.includes('model=nova-3'));
-      assert.ok(capturedUrl.includes('language=bn'));
+      assert.ok(capturedUrl.includes('language=hi'));
       assert.equal(capturedAuth, 'Token dg-test-key');
-      assert.equal(res.json.transcript, 'Howrah station jabo');
+      assert.equal(res.json.transcript, 'Railway station jana hai');
       assert.equal(res.json.confidence, 0.94);
       assert.equal(res.json.provider, 'deepgram');
     } finally {
@@ -152,12 +152,12 @@ describe('Voice Routes (Deepgram STT & Murf TTS)', () => {
       const res = await requestVoice('/api/voice/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: 'Namaskar', language: 'bn', voiceRate: 0.86 }),
+        body: JSON.stringify({ text: 'Namaskar', language: 'hi', voiceRate: 0.86 }),
       });
 
       assert.equal(res.status, 200);
       assert.equal(capturedApiKey, 'ap2_test_murf_key');
-      assert.equal(capturedBody.voiceId, 'bn-IN-anisha');
+      assert.equal(capturedBody.voiceId, 'hi-IN-pranav');
       assert.equal(capturedBody.encodeAsBase64, true);
       assert.equal(res.json.audioBase64, 'SUQzBAAAAAA=');
       assert.equal(res.json.provider, 'murf');

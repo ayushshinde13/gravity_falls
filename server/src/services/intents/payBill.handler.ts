@@ -6,11 +6,11 @@ export interface PayBillResult {
 }
 
 export async function handlePayBill(userId: string, slots: Record<string, any>): Promise<PayBillResult> {
-  const consumerId = slots.consumerId || 'CESC-700019';
+  const consumerId = slots.consumerId || 'EB-700019';
   const amount = Number(slots.amount) || 1420;
 
   const payment = mockPayBill(consumerId, amount);
-  const summary = `Paid CESC Bill (${consumerId}) — ₹${amount} [Demo]`;
+  const summary = `Paid Electricity Bill (${consumerId}) — ₹${amount} [Demo]`;
 
   return { payment, summary };
 }

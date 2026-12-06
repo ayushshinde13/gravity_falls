@@ -11,10 +11,10 @@ export interface SendSosResult {
 }
 
 export async function handleSendSos(userId: string, slots: Record<string, any>): Promise<SendSosResult> {
-  const location = slots.locationLabel || slots.location || 'Gariahat, Kolkata';
+  const location = slots.locationLabel || slots.location || 'Green Park, New Delhi';
   const contactsNotified = Array.isArray(slots.contactsNotified)
     ? slots.contactsNotified
-    : ['Rahul', 'Neighbour (Dr. Sen)'];
+    : ['Rahul', 'Neighbour (Dr. Sharma)'];
 
   await notificationService.sendEmergencyAlert({
     contacts: contactsNotified,

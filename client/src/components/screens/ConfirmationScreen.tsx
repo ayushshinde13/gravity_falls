@@ -31,13 +31,13 @@ export function ConfirmationScreen({
     secondaryLine = details.data.ac ? content.demo.labels.acYes : content.demo.labels.acNo;
     highlightLine = `≈ ₹${details.data.fareEstimate ?? 180}`;
   } else if (details?.task === 'pay_bill') {
-    primaryLine = details.data.provider ?? 'CESC Kolkata';
-    secondaryLine = details.data.consumerId ?? 'CESC-700019';
+    primaryLine = details.data.provider ?? 'State Electricity Board';
+    secondaryLine = details.data.consumerId ?? 'EB-700019';
     highlightLine = `₹${details.data.amount ?? 1420}`;
   } else if (details?.task === 'call_contact') {
     primaryLine = details.data.contactName ?? 'Riya';
     secondaryLine = details.data.relation ?? 'Daughter';
-    highlightLine = details.data.phoneMask ?? '+91 98300 •••21';
+    highlightLine = details.data.phoneMask ?? '+91 98100 •••21';
   } else if (details?.task === 'set_reminder') {
     primaryLine = details.data.medicine ?? 'Metformin';
     secondaryLine = content.demo.labels.time;

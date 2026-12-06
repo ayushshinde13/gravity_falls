@@ -61,31 +61,27 @@ import type {
 } from '@/types/intent';
 
 const DEFAULT_USER_PROFILE: UserProfile = {
-  _id: 'demo_user_kolkata',
-  name: 'Demo User (Gariahat)',
-  preferredLanguage: 'bn',
-  homeAddress: 'Gariahat, Kolkata',
-  cescConsumerId: 'CESC-700019',
+  _id: 'demo_user_india',
+  name: 'Demo User (India)',
+  preferredLanguage: 'en',
+  homeAddress: 'Green Park, New Delhi',
+  cescConsumerId: 'EB-700019',
   voiceRate: 0.86,
 };
 
 function localizeRelation(relation: string, lang: AppLanguage): string {
   const normalized = relation.trim().toLowerCase();
   if (normalized === 'daughter') {
-    return lang === 'bn' ? 'মেয়ে' : lang === 'hi' ? 'बेटी' : 'Daughter';
+    return lang === 'hi' ? 'बेटी' : 'Daughter';
   }
   if (normalized === 'son') {
-    return lang === 'bn' ? 'ছেলে' : lang === 'hi' ? 'बेटा' : 'Son';
+    return lang === 'hi' ? 'बेटा' : 'Son';
   }
   if (normalized.includes('doctor')) {
-    return lang === 'bn'
-      ? 'প্রতিবেশী ও পারিবারিক ডাক্তার'
-      : lang === 'hi'
-        ? 'पड़ोसी और पारिवारिक डॉक्टर'
-        : relation;
+    return lang === 'hi' ? 'पड़ोसी और पारिवारिक डॉक्टर' : relation;
   }
   if (normalized === 'niece') {
-    return lang === 'bn' ? 'ভাইজি' : lang === 'hi' ? 'भतीजी' : 'Niece';
+    return lang === 'hi' ? 'भतीजी' : 'Niece';
   }
   return relation;
 }
@@ -127,7 +123,7 @@ function summarizeTask(details: TaskDetails | null): string {
         details.data.ac ? 'AC' : 'Non-AC'
       }, ~₹${details.data.fareEstimate ?? 180})`;
     case 'pay_bill':
-      return `CESC Bill (${details.data.consumerId ?? 'CESC-700019'}) — ₹${details.data.amount ?? 1420}`;
+      return `Electricity Bill (${details.data.consumerId ?? 'EB-700019'}) — ₹${details.data.amount ?? 1420}`;
     case 'call_contact':
       return `Call ${details.data.contactName ?? 'Family'} (${details.data.relation ?? 'Family'})`;
     case 'set_reminder':
@@ -135,7 +131,7 @@ function summarizeTask(details: TaskDetails | null): string {
     case 'order_items':
       return `${details.data.items?.join(', ') ?? 'Saved Essentials'} (~₹${details.data.totalEstimate ?? 540})`;
     case 'send_sos':
-      return `Emergency SOS sent (${details.data.locationLabel ?? 'Kolkata'})`;
+      return `Emergency SOS sent (${details.data.locationLabel ?? 'India'})`;
   }
 }
 
@@ -262,7 +258,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     async (lang: AppLanguage, options?: { createServerAction?: boolean }) => {
       const geo = await fetchLocation();
       const emergencyNames = contacts.filter((c) => c.isEmergency).map((c) => c.name);
-      const contactsNotified = emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sen'];
+      const contactsNotified = emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sharma'];
       const sosDetails: TaskDetails = {
         task: 'send_sos',
         data: {
@@ -273,11 +269,9 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       };
 
       const startReply =
-        lang === 'bn'
-          ? 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.'
-          : lang === 'hi'
-            ? 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.'
-            : 'Send help alert to Rahul and your neighbour now? Say yes.';
+        lang === 'hi'
+          ? 'Rahul aur aapke padosi ko abhi emergency alert bhejein? Haan bolein.'
+          : 'Send help alert to Rahul and your neighbour now? Say yes.';
 
       if (options?.createServerAction !== false) {
         queueServerPendingAction(
@@ -577,11 +571,9 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
       pendingLowConfidenceCandidateRef.current = null;
       const reply =
-        language === 'bn'
-          ? 'Ektu aste bolben? Abar bolun.'
-          : language === 'hi'
-            ? 'Thoda dheere boliyega? Kripya dobara bolein.'
-            : 'Could you speak a bit slower? Please repeat.';
+        language === 'hi'
+          ? 'Thoda dheere boliyega? Kripya dobara bolein.'
+          : 'Could you speak a bit slower? Please repeat.';
 
       dispatch({
         type: 'RECORD_FAILURE',
@@ -609,11 +601,9 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       }
       // Re-ask once
       const reask =
-        language === 'bn'
-          ? 'Eta ki thik ache? Haan bolun ba cancel korun.'
-          : language === 'hi'
-            ? 'Kya yeh sahi hai? Haan bolein ya cancel karein.'
-            : 'Is this right? Say yes or cancel.';
+        language === 'hi'
+          ? 'Kya yeh sahi hai? Haan bolein ya cancel karein.'
+          : 'Is this right? Say yes or cancel.';
       dispatch({ type: 'RECORD_SILENCE', replyText: reask });
       speak(reask, language);
       return;
@@ -636,22 +626,16 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     (err: SpeechError) => {
       const notice =
         err.type === 'token-error'
-          ? language === 'bn'
-            ? 'Voice service unavailable — please use the tap buttons below.'
-            : language === 'hi'
-              ? 'Voice service unavailable — neeche diye buttons ka upyog karein.'
-              : 'Voice service unavailable — please use the tap buttons below.'
+          ? language === 'hi'
+            ? 'Voice service unavailable — neeche diye buttons ka upyog karein.'
+            : 'Voice service unavailable — please use the tap buttons below.'
           : err.type === 'audio-capture' || err.type === 'unsupported'
-            ? language === 'bn'
-              ? 'Microphone unavailable — please use the tap buttons below.'
-              : language === 'hi'
-                ? 'Microphone uplabdh nahi hai — neeche diye buttons chunein.'
-                : 'Microphone unavailable — please use the tap buttons below.'
-            : language === 'bn'
-              ? 'Voice connection issue — please use the tap buttons below.'
-              : language === 'hi'
-                ? 'Voice connection samasya — neeche diye buttons chunein.'
-                : 'Voice connection issue — please use the tap buttons below.';
+            ? language === 'hi'
+              ? 'Microphone uplabdh nahi hai — neeche diye buttons chunein.'
+              : 'Microphone unavailable — please use the tap buttons below.'
+            : language === 'hi'
+              ? 'Voice connection samasya — neeche diye buttons chunein.'
+              : 'Voice connection issue — please use the tap buttons below.';
 
       setEngineNotice(notice);
       dispatch({
@@ -720,10 +704,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         book_cab: {
           task: 'book_cab',
           data: {
-            pickup:
-              userProfile.homeAddress ||
-              (language === 'bn' ? 'বাড়ি' : language === 'hi' ? 'घर' : 'Home'),
-            drop: language === 'bn' ? 'হাওড়া স্টেশন' : language === 'hi' ? 'हावड़ा स्टेशन' : 'Station',
+            pickup: userProfile.homeAddress || (language === 'hi' ? 'घर' : 'Home'),
+            drop: language === 'hi' ? 'रेलवे स्टेशन' : 'Railway Station',
             ac: false,
             fareEstimate: 180,
           },
@@ -731,15 +713,10 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         pay_bill: {
           task: 'pay_bill',
           data: {
-            provider: 'CESC Limited (Kolkata)',
-            consumerId: userProfile.cescConsumerId || 'CESC-700019',
+            provider: 'State Electricity Board (BBPS)',
+            consumerId: userProfile.cescConsumerId || 'EB-700019',
             amount: 1420,
-            dueDate:
-              language === 'bn'
-                ? 'এই মাসের ১৫ তারিখ'
-                : language === 'hi'
-                  ? 'इस महीने की 15 तारीख'
-                  : '15th of this month',
+            dueDate: language === 'hi' ? 'इस महीने की 15 तारीख' : '15th of this month',
           },
         },
         call_contact: {
@@ -753,9 +730,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
         set_reminder: {
           task: 'set_reminder',
           data: {
-            medicine:
-              language === 'bn' ? 'মেটফরমিন' : language === 'hi' ? 'मेटफॉर्मिन' : 'Metformin',
-            time: language === 'bn' ? 'রাত ৮:০০' : language === 'hi' ? 'रात 8:00' : '8:00 PM',
+            medicine: language === 'hi' ? 'मेटफॉर्मिन' : 'Metformin',
+            time: language === 'hi' ? 'रात 8:00' : '8:00 PM',
           },
         },
         order_items: {

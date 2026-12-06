@@ -21,7 +21,7 @@ const favouritesData = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'data', 'favourites.json'), 'utf-8')
 );
 
-const DEMO_USER_ID = 'demo_user_kolkata';
+const DEMO_USER_ID = 'demo_user_india';
 
 export async function seed(): Promise<void> {
   await connectDB();
@@ -38,13 +38,13 @@ export async function seed(): Promise<void> {
   // 1. Create Demo User
   await User.create({
     _id: DEMO_USER_ID,
-    name: 'Demo User (Gariahat)',
-    preferredLanguage: 'bn',
-    homeAddress: 'Gariahat, Kolkata',
-    cescConsumerId: 'CESC-700019',
+    name: 'Demo User (India)',
+    preferredLanguage: 'en',
+    homeAddress: 'Green Park, New Delhi',
+    cescConsumerId: 'EB-700019',
     voiceRate: 0.86,
   });
-  logger.info('Demo user created (Demo User (Gariahat), Gariahat, Kolkata)');
+  logger.info('Demo user created (Demo User (India), Green Park, New Delhi)');
 
   // 2. Create Contacts
   for (const c of contactsData) {
@@ -95,16 +95,16 @@ export async function seed(): Promise<void> {
     {
       userId: DEMO_USER_ID,
       task: 'pay_bill',
-      summary: 'CESC Bill (CESC-700019) — ₹1420',
-      metadata: { provider: 'CESC', amount: 1420 },
+      summary: 'Electricity Bill (EB-700019) — ₹1420',
+      metadata: { provider: 'State Electricity Board', amount: 1420 },
       status: 'completed',
       createdAt: new Date(Date.now() - 86400000 * 2),
     },
     {
       userId: DEMO_USER_ID,
       task: 'book_cab',
-      summary: 'Gariahat → Howrah Station (Non-AC, ~₹180)',
-      metadata: { pickup: 'Gariahat', drop: 'Howrah Station', ac: false, fare: 180 },
+      summary: 'Green Park → Railway Station (Non-AC, ~₹180)',
+      metadata: { pickup: 'Green Park, New Delhi', drop: 'Railway Station', ac: false, fare: 180 },
       status: 'completed',
       createdAt: new Date(Date.now() - 86400000),
     },

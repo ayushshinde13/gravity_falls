@@ -130,11 +130,11 @@ before(async () => {
   };
 
   (User as any).findById = async () => ({
-    _id: 'demo_user_kolkata',
-    name: 'Demo User (Gariahat)',
-    preferredLanguage: 'bn',
-    homeAddress: 'Gariahat, Kolkata',
-    cescConsumerId: 'CESC-700019',
+    _id: 'demo_user_india',
+    name: 'Demo User (India)',
+    preferredLanguage: 'en',
+    homeAddress: 'Green Park, New Delhi',
+    cescConsumerId: 'EB-700019',
     voiceRate: 0.86,
   });
 
@@ -163,7 +163,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.data.name, 'Demo User (Gariahat)');
+    assert.equal(res.body.data.name, 'Demo User (India)');
     assert.notEqual(res.body.data.name, 'Basanti Roy');
   });
 
@@ -179,8 +179,8 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
 
   it('POST /api/understand transcript (a): cab booking without AC', async () => {
     const res = await api('POST', '/api/understand', {
-      transcript: 'Ami bari theke station jabo, ekta cab book koro, AC lagbe na.',
-      language: 'bn',
+      transcript: 'Mujhe ghar se station jaana hai, ek cab book karo, AC nahi chahiye.',
+      language: 'hi',
     });
     console.log('[AUDIT RUNTIME] (a) Cab Booking ->', JSON.stringify(res.body));
 
@@ -220,8 +220,8 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
 
   it('POST /api/understand transcript (d): medicine reminder', async () => {
     const res = await api('POST', '/api/understand', {
-      transcript: 'Roj sokal 8 tay BP-r oshudh khete mone koriye dio.',
-      language: 'bn',
+      transcript: 'Roz subah 8 baje BP ki dawai lene ka reminder set karo.',
+      language: 'hi',
     });
     console.log('[AUDIT RUNTIME] (d) Reminder ->', JSON.stringify(res.body));
 
@@ -258,10 +258,10 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
     const actionId = '65f200000000000000000001';
     memoryPendingActions.set(actionId, {
       _id: actionId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'pay_bill',
-      slots: { amount: 1420, consumerId: 'CESC-700019' },
-      readbackText: 'Pay CESC bill?',
+      slots: { amount: 1420, consumerId: 'EB-700019' },
+      readbackText: 'Pay electricity bill?',
       language: 'en',
       status: 'pending',
       expiresAt: new Date(Date.now() + 300000),
@@ -280,7 +280,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
     const actionId = '65f200000000000000000002';
     memoryPendingActions.set(actionId, {
       _id: actionId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'book_cab',
       slots: { drop: 'Station', ac: false, fareEstimate: 180 },
       readbackText: 'Book cab?',
@@ -311,7 +311,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
     const actionId = '65f200000000000000000003';
     memoryPendingActions.set(actionId, {
       _id: actionId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'order_items',
       slots: { items: ['Milk'], totalEstimate: 60 },
       readbackText: 'Order items?',
@@ -331,7 +331,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
     const actionId = '65f200000000000000000004';
     memoryPendingActions.set(actionId, {
       _id: actionId,
-      userId: 'demo_user_kolkata',
+      userId: 'demo_user_india',
       task: 'set_reminder',
       slots: { medicine: 'Metformin', time: '8:00 PM' },
       readbackText: 'Set reminder?',

@@ -37,21 +37,15 @@ export function SummaryStrip({ onPayBillClick, onReminderClick }: SummaryStripPr
           </span>
           <div>
             <p className="text-[13px] font-bold uppercase tracking-wider text-[#4A473F]">
-              {language === 'bn'
-                ? 'পরবর্তী ওষুধের রিমাইন্ডার'
-                : language === 'hi'
-                  ? 'अगला दवाई रिमाइंडर'
-                  : 'Next Medicine Reminder'}
+              {language === 'hi' ? 'अगला दवाई रिमाइंडर' : 'Next Medicine Reminder'}
             </p>
             <p className="font-serif text-[18px] font-bold text-[#1A1A17]">
               {summary.nextReminder.medicine}
             </p>
             <p className="text-[14px] text-[#4A473F] font-medium">
-              {language === 'bn'
-                ? `আজ ${summary.nextReminder.time} (${summary.nextReminder.repeat})`
-                : language === 'hi'
-                  ? `आज ${summary.nextReminder.time} (${summary.nextReminder.repeat})`
-                  : `Today at ${summary.nextReminder.time} (${summary.nextReminder.repeat})`}
+              {language === 'hi'
+                ? `आज ${summary.nextReminder.time} (${summary.nextReminder.repeat})`
+                : `Today at ${summary.nextReminder.time} (${summary.nextReminder.repeat})`}
             </p>
           </div>
         </div>
@@ -70,7 +64,7 @@ export function SummaryStrip({ onPayBillClick, onReminderClick }: SummaryStripPr
           <div>
             <div className="flex items-center gap-2">
               <p className="text-[13px] font-bold uppercase tracking-wider text-[#4A473F]">
-                {language === 'bn' ? 'বকেয়া বিল' : language === 'hi' ? 'बाकी बिल' : 'Due Bill'}
+                {language === 'hi' ? 'बाकी बिल' : 'Due Bill'}
               </p>
               <span className="rounded-full border border-[#1A1A17]/30 bg-[#F5B50A]/20 px-2 py-0.2 text-[11px] font-bold uppercase text-[#1A1A17]">
                 Demo
@@ -80,11 +74,9 @@ export function SummaryStrip({ onPayBillClick, onReminderClick }: SummaryStripPr
               {summary.dueBill.provider} — ₹{summary.dueBill.amount}
             </p>
             <p className="text-[14px] text-[#4A473F] font-medium">
-              {language === 'bn'
-                ? `শেষ তারিখ: ${summary.dueBill.dueDate} • ${summary.dueBill.consumerId}`
-                : language === 'hi'
-                  ? `अंतिम तिथि: ${summary.dueBill.dueDate} • ${summary.dueBill.consumerId}`
-                  : `Due: ${summary.dueBill.dueDate} • ${summary.dueBill.consumerId}`}
+              {language === 'hi'
+                ? `अंतिम तिथि: ${summary.dueBill.dueDate} • ${summary.dueBill.consumerId}`
+                : `Due: ${summary.dueBill.dueDate} • ${summary.dueBill.consumerId}`}
             </p>
           </div>
         </div>

@@ -33,7 +33,7 @@ export const createFavouriteSchema = z.object({
 
 export const updateUserSchema = z.object({
   name: z.string().optional(),
-  preferredLanguage: z.enum(['bn', 'hi', 'en']).optional(),
+  preferredLanguage: z.enum(['hi', 'en']).optional(),
   homeAddress: z.string().optional(),
   cescConsumerId: z.string().optional(),
   voiceRate: z.number().min(0.5).max(1.5).optional(),

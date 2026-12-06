@@ -9,9 +9,6 @@ export type LowConfidenceResolution =
   | { kind: 'override' };
 
 export function buildLowConfidenceReadback(candidate: string, lang: AppLanguage): string {
-  if (lang === 'bn') {
-    return `Apni ki bolechhen "${candidate}"? Haan ba Na bolun.`;
-  }
   if (lang === 'hi') {
     return `Kya aapne kaha "${candidate}"? Haan ya Na bolein.`;
   }
@@ -53,9 +50,6 @@ export type UnderstandDecision =
   | { action: 'unknown'; language: AppLanguage; replyText: string };
 
 function getConfirmationReprompt(lang: AppLanguage): string {
-  if (lang === 'bn') {
-    return 'Bujhte parini. Confirm korte Haan bolun ba batil korte Na bolun.';
-  }
   if (lang === 'hi') {
     return 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.';
   }
@@ -63,9 +57,6 @@ function getConfirmationReprompt(lang: AppLanguage): string {
 }
 
 function getEmergencyReprompt(lang: AppLanguage): string {
-  if (lang === 'bn') {
-    return 'Bujhte parini. Emergency alert pathate Haan bolun ba batil korte Na bolun.';
-  }
   if (lang === 'hi') {
     return 'Samajh nahi aaya. Emergency alert bhejne ke liye Haan ya radd karne ke liye Na bolein.';
   }

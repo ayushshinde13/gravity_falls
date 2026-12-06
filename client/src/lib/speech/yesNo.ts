@@ -1,6 +1,6 @@
 /**
  * Yes / No detection with full Unicode NFC normalization,
- * multi-script dictionary (Bengali, Devanagari, English/Roman),
+ * multi-script dictionary (Devanagari, English/Roman Hinglish),
  * and strict whole-word matching to prevent sub-string false positives (e.g. "na" in "nahi" or "ananya").
  */
 
@@ -13,18 +13,11 @@ const YES_WORDS = new Set([
   'haanji',
   'hanji',
   'ha',
-  'hyan',
-  'hya',
   'okay',
   'ok',
   'ji',
   'thik',
   'theek',
-  // Bengali native script
-  'হ্যাঁ',
-  'হ্যা',
-  'হাঁ',
-  'হ্যাঁজি',
   // Hindi native script (Devanagari)
   'जी',
   'हाँ',
@@ -34,13 +27,11 @@ const YES_WORDS = new Set([
 ]);
 
 const YES_PHRASES = [
-  'thik ache',
-  'thik aache',
-  'theek ache',
   'theek hai',
-  'ঠিক আছে',
-  'ঠিক আচে',
-  'ঠিক হে',
+  'thik hai',
+  'bilkul',
+  'kar do',
+  'bhej do',
   'ठीक है',
   'सब ठीक है',
 ];
@@ -53,17 +44,9 @@ const NO_WORDS = new Set([
   'naa',
   'nahi',
   'nahin',
-  'thak',
   'stop',
   'ruko',
-  'thamo',
-  // Bengali native script
-  'না',
-  'নাহ',
-  'নয়',
-  'থাক',
-  'বাতিল',
-  'রদ্দ',
+  'mat',
   // Hindi native script (Devanagari)
   'नहीं',
   'ना',
@@ -74,15 +57,11 @@ const NO_WORDS = new Set([
 
 const NO_PHRASES = [
   'not now',
-  'dorkar nei',
-  'lagbe na',
   'chahiye nahi',
   'nahi chahiye',
-  'লাগবে না',
-  'দরকার নেই',
-  'नहीं चाहिए',
-  'বাতিল করো',
+  'mat karo',
   'रद्द करो',
+  'नहीं चाहिए',
 ];
 
 export function normalizeSpeechText(text: string): string {
@@ -142,18 +121,14 @@ const NO_FILLER_WORDS = new Set([
   'you',
   'now',
   'abhi',
-  'ekhon',
   'karo',
-  'koro',
   'kijiye',
-  'korbo',
-  'korun',
 ]);
 
 /**
  * Returns true ONLY when the utterance is a pure cancellation/rejection
  * without additional correction/slot words (e.g. "no", "no cancel", "nahi",
- * "বাতিল করো" -> true; "no, make it AC", "no, call Dr. Sen" -> false).
+ * "रद्द करो" -> true; "no, make it AC", "no, call Dr. Sharma" -> false).
  */
 export function isPureExplicitNo(text: string): boolean {
   if (!isExplicitNo(text)) return false;

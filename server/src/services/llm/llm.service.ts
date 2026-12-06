@@ -13,7 +13,7 @@ import {
 
 export interface UnderstandOptions {
   transcript: string;
-  language?: 'bn' | 'hi' | 'en';
+  language?: 'hi' | 'en';
   userHome?: string;
   userConsumerId?: string;
   contacts?: FallbackContact[];
@@ -24,8 +24,8 @@ export interface UnderstandOptions {
 function buildUserContextPrompt(options: UnderstandOptions): string {
   const parts = [
     `User Utterance: "${options.transcript}"`,
-    `User Home: "${options.userHome || 'Gariahat, Kolkata'}"`,
-    `User CESC ID: "${options.userConsumerId || 'CESC-700019'}"`,
+    `User Home: "${options.userHome || 'Green Park, New Delhi'}"`,
+    `User Consumer ID: "${options.userConsumerId || 'EB-700019'}"`,
   ];
 
   if (options.contacts && options.contacts.length > 0) {
@@ -69,7 +69,7 @@ function buildUserContextPrompt(options: UnderstandOptions): string {
 export async function understandUtterance(options: UnderstandOptions): Promise<LlmUnderstandOutput> {
   const {
     transcript,
-    language = 'bn',
+    language = 'en',
     userHome,
     userConsumerId,
     contacts,

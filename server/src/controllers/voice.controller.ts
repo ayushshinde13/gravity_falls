@@ -5,20 +5,19 @@ import { logger } from '../utils/logger.js';
 
 const ttsBodySchema = z.object({
   text: z.string().trim().min(1, 'Text is required').max(1000, 'Text is too long'),
-  language: z.enum(['bn', 'hi', 'en', 'mixed']).default('bn'),
+  language: z.enum(['hi', 'en', 'mixed']).default('en'),
   voiceRate: z.coerce.number().min(0.5).max(1.5).default(0.86),
 });
 
 export function mapDeepgramLanguage(raw?: string): string {
-  const normalized = (raw || 'bn').trim().toLowerCase();
-  if (normalized === 'bn' || normalized === 'bn-in') return 'bn';
+  const normalized = (raw || 'en').trim().toLowerCase();
   if (normalized === 'hi' || normalized === 'hi-in') return 'hi';
   if (normalized === 'en' || normalized === 'en-in' || normalized === 'en-us') return 'en-IN';
   if (normalized === 'mixed' || normalized === 'multi') return 'multi';
-  return 'bn';
+  return 'en-IN';
 }
 
-export function mapMurfVoiceConfig(language: 'bn' | 'hi' | 'en' | 'mixed'): {
+export function mapMurfVoiceConfig(language: 'hi' | 'en' | 'mixed'): {
   voiceId: string;
   multiNativeLocale: string;
 } {
@@ -26,11 +25,9 @@ export function mapMurfVoiceConfig(language: 'bn' | 'hi' | 'en' | 'mixed'): {
     case 'hi':
       return { voiceId: 'hi-IN-pranav', multiNativeLocale: 'hi-IN' };
     case 'en':
-      return { voiceId: 'en-IN-aarav', multiNativeLocale: 'en-IN' };
-    case 'bn':
     case 'mixed':
     default:
-      return { voiceId: 'bn-IN-anisha', multiNativeLocale: 'bn-IN' };
+      return { voiceId: 'en-IN-aarav', multiNativeLocale: 'en-IN' };
   }
 }
 
@@ -255,7 +252,7 @@ export async function getVoiceToken(req: Request, res: Response): Promise<void> 
           Authorization: `Bearer ${env.WISPR_API_KEY.trim()}`,
         },
         body: JSON.stringify({
-          client_id: 'demo_user_kolkata',
+          client_id: 'demo_user_india',
           duration_secs: 3600,
         }),
         signal: controller.signal,

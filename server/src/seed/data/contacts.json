@@ -2,29 +2,29 @@
   {
     "name": "Rahul",
     "relation": "Son",
-    "phone": "+91 98310 12345",
-    "aliases": ["rahul", "chele", "beta", "son", "রাহুল", "राहुल"],
+    "phone": "+91 98110 12345",
+    "aliases": ["rahul", "beta", "son", "बेटा", "राहुल"],
     "isEmergency": true
   },
   {
     "name": "Riya",
     "relation": "Daughter",
-    "phone": "+91 98300 54321",
-    "aliases": ["riya", "riyah", "meye", "beti", "daughter", "রিয়া", "रिया"],
+    "phone": "+91 98100 54321",
+    "aliases": ["riya", "riyah", "beti", "daughter", "बेटी", "रिया"],
     "isEmergency": true
   },
   {
-    "name": "Dr. Sen",
+    "name": "Dr. Sharma",
     "relation": "Neighbour & Family Doctor",
-    "phone": "+91 98301 98765",
-    "aliases": ["dr sen", "sen", "doctor", "daktar", "neighbour", "ডাক্তার", "डॉक्टर"],
+    "phone": "+91 98101 98765",
+    "aliases": ["dr sharma", "sharma", "doctor", "neighbour", "डॉक्टर"],
     "isEmergency": true
   },
   {
     "name": "Ananya",
     "relation": "Niece",
-    "phone": "+91 98304 11223",
-    "aliases": ["ananya", "অনন্যা", "अनन्या"],
+    "phone": "+91 98104 11223",
+    "aliases": ["ananya", "अनन्या"],
     "isEmergency": false
   }
 ]

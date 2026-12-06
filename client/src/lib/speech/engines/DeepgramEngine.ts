@@ -16,11 +16,10 @@ export function resolveDeepgramLanguageParam(options?: SpeechEngineStartOptions)
     return options.overrideLocale;
   }
   const lang = options?.language;
-  if (lang === 'bn') return 'bn-IN';
   if (lang === 'hi') return 'hi-IN';
   if (lang === 'en') return 'en-IN';
   if (lang === 'mixed') return 'multi';
-  return 'bn-IN';
+  return 'en-IN';
 }
 
 export class DeepgramEngine implements SpeechEngine {

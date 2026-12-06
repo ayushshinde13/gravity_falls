@@ -3,8 +3,8 @@ import { Reminder } from '../models/Reminder.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 export const getSummary = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.userId || 'demo_user_kolkata';
-  const consumerId = req.user?.cescConsumerId || 'CESC-700019';
+  const userId = req.userId || 'demo_user_india';
+  const consumerId = req.user?.cescConsumerId || 'EB-700019';
 
   let nextReminder = null;
   try {
@@ -14,7 +14,7 @@ export const getSummary = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const dueBill = {
-    provider: 'CESC Limited (Kolkata)',
+    provider: 'State Electricity Board (BBPS)',
     consumerId,
     amount: 1420,
     dueDate: '15th of this month',

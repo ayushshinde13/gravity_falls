@@ -1,8 +1,8 @@
 import {
-  DEMO_CESC_BILL,
   DEMO_CONTACTS,
+  DEMO_ELECTRICITY_BILL,
   DEMO_ESSENTIALS,
-  KOLKATA_DESTINATIONS,
+  INDIA_DESTINATIONS,
   WAKE_WORDS,
 } from '../constants';
 import { detectMixedLanguage } from './languages';
@@ -53,7 +53,7 @@ export function stripWakeWord(text: string): string {
 
 function detectDestination(text: string): { name: string; baseFare: number } | null {
   const lower = text.toLowerCase();
-  for (const dest of KOLKATA_DESTINATIONS) {
+  for (const dest of INDIA_DESTINATIONS) {
     if (dest.aliases.some((a) => lower.includes(a.toLowerCase()))) {
       return { name: dest.name, baseFare: dest.baseFare };
     }
@@ -67,35 +67,31 @@ function detectAcPreference(text: string): boolean | undefined {
     lower.includes('non-ac') ||
     lower.includes('non ac') ||
     lower.includes('without ac') ||
-    lower.includes('ac lagbe na') ||
-    lower.includes('ac nai') ||
     lower.includes('ac nahi') ||
-    lower.includes('এসি লাগবে না') ||
-    lower.includes('নন-এসি') ||
-    lower.includes('নন এসি') ||
+    lower.includes('bina ac') ||
     lower.includes('एसी नहीं') ||
     lower.includes('नॉन एसी') ||
     lower.includes('नॉन-एसी')
   ) {
     return false;
   }
-  if (/\bac\b/i.test(lower) || lower.includes('এসি') || lower.includes('एसी')) {
+  if (/\bac\b/i.test(lower) || lower.includes('एसी')) {
     return true;
   }
   return undefined;
 }
 
 function detectTime(text: string): string | undefined {
-  const match = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|ta|baje|টা|বাজে|बजे))/i);
+  const match = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|बजे))/i);
   if (match) return match[1].trim();
   const lower = text.toLowerCase();
-  if (lower.includes('morning') || lower.includes('shokal') || lower.includes('সকাল') || lower.includes('सुबह')) {
+  if (lower.includes('morning') || lower.includes('subah') || lower.includes('सुबह')) {
     return '8:00 AM';
   }
-  if (lower.includes('night') || lower.includes('raat') || lower.includes('রাত') || lower.includes('रात')) {
+  if (lower.includes('night') || lower.includes('raat') || lower.includes('रात')) {
     return '9:00 PM';
   }
-  if (lower.includes('evening') || lower.includes('sandhya') || lower.includes('shaam') || lower.includes('সন্ধ্যা') || lower.includes('शाम')) {
+  if (lower.includes('evening') || lower.includes('shaam') || lower.includes('शाम')) {
     return '6:00 PM';
   }
   return undefined;
@@ -104,10 +100,10 @@ function detectTime(text: string): string | undefined {
 function detectMedicine(text: string): string | undefined {
   const lower = text.toLowerCase();
   const known = [
-    { match: ['metformin', 'মেটফরমিন', 'मेटफॉर्मिन'], label: 'Metformin' },
-    { match: ['amlodipine', 'bp', 'pressure', 'প্রেসার', 'बीपी'], label: 'BP Tablet' },
-    { match: ['sugar', 'diabetes', 'insulin', 'সুগার', 'ইনসুলিন', 'शुगर'], label: 'Sugar Medicine' },
-    { match: ['vitamin', 'ভিটামিন', 'विटामिन'], label: 'Vitamin D' },
+    { match: ['metformin', 'मेटफॉर्मिन'], label: 'Metformin' },
+    { match: ['amlodipine', 'bp', 'pressure', 'बीपी'], label: 'BP Tablet' },
+    { match: ['sugar', 'diabetes', 'insulin', 'शुगर'], label: 'Sugar Medicine' },
+    { match: ['vitamin', 'विटामिन'], label: 'Vitamin D' },
   ];
   for (const med of known) {
     if (med.match.some((m) => lower.includes(m))) {
@@ -123,44 +119,38 @@ function detectIntent(text: string): TaskId | 'unknown' {
   const tokenSet = new Set(tokens);
 
   // 1. SOS / Emergency (Highest Priority)
-  // Keywords: help, bachao, sos, emergency, alert, বাঁচাও, জরুরি, সাহায্য, বিপদ, बचाओ, मदद, इमरजेंसी
-  const sosTokens = ['sos', 'emergency', 'bachao', 'help', 'alert', 'বাঁচাও', 'জরুরি', 'সাহায্য', 'বিপদ', 'बचाओ', 'मदद', 'इमरजेंसी', 'आपातकाल'];
+  const sosTokens = ['sos', 'emergency', 'bachao', 'help', 'alert', 'बचाओ', 'मदद', 'इमरजेंसी', 'आपातकाल'];
   if (sosTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'send_sos';
   }
 
   // 2. Pay Bill
-  // Keywords: bill, bijli, light, cesc, electric, electricity, বিল, বিদ্যুৎ, কারেন্ট, লাইট, बिजली, लाइट
-  const billTokens = ['bill', 'bijli', 'light', 'cesc', 'electric', 'electricity', 'বিল', 'বিদ্যুৎ', 'কারেন্ট', 'লাইট', 'बिजली'];
+  const billTokens = ['bill', 'bijli', 'light', 'electricity', 'electric', 'bbps', 'बिजली'];
   if (billTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'pay_bill';
   }
 
   // 3. Book Cab
-  // Keywords: cab, taxi, station, hospital, auto, ride, jabo, jaana, airport, ক্যাব, ট্যাক্সি, স্টেশন, হাসপাতাল, যাব, कैब, टैक्सी, स्टेशन, अस्पताल, जाना
-  const cabTokens = ['cab', 'taxi', 'station', 'hospital', 'auto', 'ride', 'jabo', 'jaana', 'airport', 'dumdum', 'ক্যাব', 'ট্যাক্সি', 'স্টেশন', 'হাসপাতাল', 'যাব', 'হাওড়া', 'শিয়ালদহ', 'গাড়ি', 'মার্কেট', 'কালীঘাট', 'कैब', 'टैक्सी', 'स्टेशन', 'अस्पताल', 'जाना', 'हावड़ा'];
+  const cabTokens = ['cab', 'taxi', 'station', 'hospital', 'auto', 'ride', 'jaana', 'jana', 'airport', 'metro', 'कैब', 'टैक्सी', 'स्टेशन', 'अस्पताल', 'जाना'];
   if (cabTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'book_cab';
   }
 
   // 4. Call Contact
-  // Keywords: call, phone, ring, kake, ফোন, কল, ডাকো, फोन, कॉल, बात
-  const callTokens = ['call', 'phone', 'ring', 'kake', 'ফোন', 'কল', 'ডাকো', 'फोन', 'कॉल'];
+  const callTokens = ['call', 'phone', 'ring', 'फोन', 'कॉल'];
   if (callTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'call_contact';
   }
 
   // 5. Medicine Reminder vs Order
-  // Keywords: reminder, remind, alarm, medicine, dawai, oshudh, মনে, রিমাইন্ডার, ওষুধ, ঔষধ, याद, रिमाइंडर, दवाई
-  const reminderExplicit = ['remind', 'reminder', 'alarm', 'রিমাইন্ডার', 'মনে', 'রিमाइंडर', 'याद'];
+  const reminderExplicit = ['remind', 'reminder', 'alarm', 'रिमाइंडर', 'याद'];
   if (reminderExplicit.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'set_reminder';
   }
 
-  // If medicine/dawai/oshudh is spoken with time or baje or morning/night -> reminder
-  const medWords = ['medicine', 'dawai', 'oshudh', 'tablet', 'metformin', 'insulin', 'ওষুধ', 'ঔষধ', 'দবাই', 'दवाई', 'दवा'];
+  const medWords = ['medicine', 'dawai', 'tablet', 'metformin', 'insulin', 'दवाई', 'दवा'];
   const hasMed = medWords.some((w) => tokenSet.has(w) || norm.includes(w));
-  const timeWords = ['time', 'baje', 'ta', 'pm', 'am', 'shokal', 'raat', 'সন্ধ্যা', 'রাত', 'সকাল', 'বাজে', 'টা', 'सुबह', 'रात', 'बजे'];
+  const timeWords = ['time', 'baje', 'pm', 'am', 'subah', 'raat', 'सुबह', 'रात', 'बजे'];
   const hasTime = timeWords.some((w) => tokenSet.has(w) || norm.includes(w));
 
   if (hasMed && hasTime) {
@@ -168,8 +158,7 @@ function detectIntent(text: string): TaskId | 'unknown' {
   }
 
   // 6. Order items / Essentials
-  // Keywords: order, reorder, essential, grocery, medicine, dawai, oshudh, pack, milk, bread, chai, অর্ডার, কেনা, আনাও, অর্ডার, खरीद, मंगवा
-  const orderTokens = ['order', 'reorder', 'essential', 'grocer', 'grocery', 'dudh', 'cha', 'chai', 'milk', 'bread', 'অর্ডার', 'কেনা', 'আনাও', 'দুধ', 'রুটি', 'চা', 'ऑर्डर', 'मंगवा', 'खरीद', 'चाय'];
+  const orderTokens = ['order', 'reorder', 'essential', 'grocer', 'grocery', 'dudh', 'doodh', 'chai', 'milk', 'bread', 'ऑर्डर', 'मंगवा', 'खरीद', 'चाय'];
   if (orderTokens.some((w) => tokenSet.has(w) || norm.includes(w)) || hasMed) {
     return 'order_items';
   }
@@ -181,14 +170,9 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
   switch (details.task) {
     case 'book_cab': {
       const pickup = details.data.pickup ?? 'Home';
-      const drop = details.data.drop ?? 'Station';
+      const drop = details.data.drop ?? 'Railway Station';
       const isAc = Boolean(details.data.ac);
       const fare = details.data.fareEstimate ?? 180;
-      if (lang === 'bn') {
-        return `${pickup === 'Home' ? 'Bari' : pickup} theke ${drop}, ${
-          isAc ? 'AC cab' : 'non-AC cab'
-        }, bhara proy ₹${fare}. Ami ki book kore debo?`;
-      }
       if (lang === 'hi') {
         return `${pickup === 'Home' ? 'Ghar' : pickup} se ${drop}, ${
           isAc ? 'AC cab' : 'non-AC cab'
@@ -197,22 +181,16 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
       return `${pickup} to ${drop}, ${isAc ? 'AC cab' : 'non-AC cab'}, fare about ₹${fare}. Is this right? Should I confirm?`;
     }
     case 'pay_bill': {
-      const amount = details.data.amount ?? DEMO_CESC_BILL.amount;
-      const cid = details.data.consumerId ?? DEMO_CESC_BILL.consumerId;
-      if (lang === 'bn') {
-        return `CESC electric bill, Consumer ID ${cid}, poriman ₹${amount}. Eta thik ache? Ami ki pay kore debo?`;
-      }
+      const amount = details.data.amount ?? DEMO_ELECTRICITY_BILL.amount;
+      const cid = details.data.consumerId ?? DEMO_ELECTRICITY_BILL.consumerId;
       if (lang === 'hi') {
-        return `CESC bijli bill, Consumer ID ${cid}, rashi ₹${amount}. Kya yeh sahi hai? Kya main pay kar doon?`;
+        return `Bijli bill, Consumer ID ${cid}, rashi ₹${amount}. Kya yeh sahi hai? Kya main pay kar doon?`;
       }
-      return `CESC electricity bill, Consumer ID ${cid}, amount ₹${amount}. Is this right? Should I pay now?`;
+      return `Electricity bill, Consumer ID ${cid}, amount ₹${amount}. Is this right? Should I pay now?`;
     }
     case 'call_contact': {
       const name = details.data.contactName ?? 'Riya';
       const rel = details.data.relation ?? 'Family';
-      if (lang === 'bn') {
-        return `${name} (${rel})-ke phone korbo. Eta thik ache? Ami ki call korbo?`;
-      }
       if (lang === 'hi') {
         return `${name} (${rel}) ko phone laga raha hoon. Kya yeh sahi hai? Kya main call karoon?`;
       }
@@ -221,9 +199,6 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
     case 'set_reminder': {
       const med = details.data.medicine ?? 'Medicine';
       const time = details.data.time ?? '8:00 PM';
-      if (lang === 'bn') {
-        return `${med} khawar reminder ${time}-e set korbo. Eta thik ache?`;
-      }
       if (lang === 'hi') {
         return `${med} dawai ka reminder ${time} par set karoon. Kya yeh sahi hai?`;
       }
@@ -232,17 +207,13 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
     case 'order_items': {
       const items = details.data.items?.join(', ') ?? DEMO_ESSENTIALS[0].label;
       const total = details.data.totalEstimate ?? DEMO_ESSENTIALS[0].price;
-      if (lang === 'bn') {
-        return `${items}, mot proy ₹${total}. Ami ki order kore debo?`;
-      }
       if (lang === 'hi') {
         return `${items}, kul lagbhag ₹${total}. Kya main order kar doon?`;
       }
       return `Reorder ${items}, total about ₹${total}. Is this right?`;
     }
     case 'send_sos': {
-      if (lang === 'bn') return 'Rahul aar apnar protibeshi-ke ekhon-i sahajyo alert pathabo? Haan bolun.';
-      if (lang === 'hi') return 'Rahul aur aapke paradosi ko abhi emergency alert bhejein? Haan bolein.';
+      if (lang === 'hi') return 'Rahul aur aapke padosi ko abhi emergency alert bhejein? Haan bolein.';
       return 'Send help alert to Rahul and your neighbour now? Say yes.';
     }
   }
@@ -251,32 +222,26 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
 function askQuestion(task: TaskId, missingField: string, lang: AppLanguage): string {
   const map: Record<string, Record<AppLanguage, string>> = {
     drop: {
-      bn: 'Apni kothay jaben?',
       hi: 'Aapko kahan jaana hai?',
       en: 'Where would you like to go?',
     },
     ac: {
-      bn: 'AC cab neben na non-AC cab?',
       hi: 'AC cab chahiye ya non-AC cab?',
       en: 'Would you like an AC cab or a Non-AC cab?',
     },
     contactName: {
-      bn: 'Poribarer kake phone korbo?',
       hi: 'Parivar mein kise phone lagaaun?',
       en: 'Who would you like me to call?',
     },
     medicine: {
-      bn: 'Kon oshudher kotha mone koriye debo?',
       hi: 'Kis dawai ka reminder lagaaun?',
       en: 'Which medicine should I remind you about?',
     },
     time: {
-      bn: 'Kotar somoy reminder debo?',
       hi: 'Kitne baje ka reminder set karoon?',
       en: 'At what time should I set the reminder?',
     },
     items: {
-      bn: 'Saved talika theke kon jinish abar order korbo?',
       hi: 'Saved list se kaun-sa saman phir se order karoon?',
       en: 'Which saved essentials would you like to reorder?',
     },
@@ -306,7 +271,7 @@ export function evaluateUtterance(
         task: existingTask.task,
         details: existingTask,
         missingField: null,
-        replyText: lang === 'bn' ? 'Hoye geche!' : lang === 'hi' ? 'Ho gaya!' : 'Done!',
+        replyText: lang === 'hi' ? 'Ho gaya!' : 'Done!',
         needsConfirmation: false,
       };
     }
@@ -330,12 +295,7 @@ export function evaluateUtterance(
         task: 'unknown',
         details: null,
         missingField: null,
-        replyText:
-          lang === 'bn'
-            ? 'Thik ache, cancel kora holo.'
-            : lang === 'hi'
-              ? 'Theek hai, radd kar diya gaya.'
-              : 'Okay, cancelled.',
+        replyText: lang === 'hi' ? 'Theek hai, radd kar diya gaya.' : 'Okay, cancelled.',
         needsConfirmation: false,
       };
     }
@@ -347,11 +307,9 @@ export function evaluateUtterance(
       details: existingTask,
       missingField: null,
       replyText:
-        lang === 'bn'
-          ? 'Bujhte parini. Confirm korte Haan bolun ba batil korte Na bolun.'
-          : lang === 'hi'
-            ? 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.'
-            : "I didn't catch that. Please say yes to confirm or no to cancel.",
+        lang === 'hi'
+          ? 'Samajh nahi aaya. Confirm karne ke liye Haan ya radd karne ke liye Na bolein.'
+          : "I didn't catch that. Please say yes to confirm or no to cancel.",
       needsConfirmation: true,
     };
   }
@@ -370,8 +328,8 @@ export function evaluateUtterance(
     const sosDetails: TaskDetails = {
       task: 'send_sos',
       data: {
-        locationLabel: context?.homeAddress || 'Gariahat, Kolkata',
-        contactsNotified: emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sen'],
+        locationLabel: context?.homeAddress || 'Green Park, New Delhi',
+        contactsNotified: emergencyNames.length > 0 ? emergencyNames : ['Rahul', 'Dr. Sharma'],
       },
     };
     return {
@@ -399,8 +357,8 @@ export function evaluateUtterance(
 
   if (intent === 'pay_bill') {
     const bill: Partial<BillDetails> = {
-      ...DEMO_CESC_BILL,
-      consumerId: context?.consumerId || DEMO_CESC_BILL.consumerId,
+      ...DEMO_ELECTRICITY_BILL,
+      consumerId: context?.consumerId || DEMO_ELECTRICITY_BILL.consumerId,
     };
     return finalizeTaskState({ task: 'pay_bill', data: bill }, lang);
   }
@@ -441,8 +399,7 @@ export function evaluateUtterance(
 
   if (
     isExplicitYes(cleaned) ||
-    /\b(hello|hi|hey|namaskar|namaste|nomoshkar|sahayak|service|services)\b/i.test(cleaned) ||
-    cleaned.includes('নমস্কার') ||
+    /\b(hello|hi|hey|namaskar|namaste|sahayak|service|services)\b/i.test(cleaned) ||
     cleaned.includes('नमस्ते') ||
     cleaned.includes('नमस्कार')
   ) {
@@ -452,11 +409,9 @@ export function evaluateUtterance(
       details: null,
       missingField: null,
       replyText:
-        lang === 'bn'
-          ? 'Apni kon service chan? Bolun — cab book, CESC bijli bill dewa, poribar-ke phone, oshudher reminder, product order, na emergency alert?'
-          : lang === 'hi'
-            ? 'Aap kaunsi seva chahte hain? Batayein — cab book, CESC bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
-            : 'Which service would you like? You can ask me to book a cab, pay your CESC bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.',
+        lang === 'hi'
+          ? 'Aap kaunsi seva chahte hain? Batayein — cab book, bijli bill bharna, parivar ko call, dawai ka reminder, saman order, ya emergency alert?'
+          : 'Which service would you like? You can ask me to book a cab, pay your electricity bill, call family, set a medicine reminder, reorder essentials, or send an emergency alert.',
       needsConfirmation: false,
     };
   }
@@ -467,11 +422,9 @@ export function evaluateUtterance(
     details: null,
     missingField: null,
     replyText:
-      lang === 'bn'
-        ? 'Ami cab book, CESC bill, poribar-ke call, oshudher reminder, product order ba SOS pathate pari. Niche theke ekta bachhun.'
-        : lang === 'hi'
-          ? 'Main cab book, CESC bill, call, dawai reminder, order ya SOS mein madad kar sakta hoon. Neeche se chunein.'
-          : 'I can help you book a cab, pay a CESC bill, call family, set a medicine reminder, reorder essentials, or send an SOS. Choose one below.',
+      lang === 'hi'
+        ? 'Main cab book, bijli bill, call, dawai reminder, order ya SOS mein madad kar sakta hoon. Neeche se chunein.'
+        : 'I can help you book a cab, pay an electricity bill, call family, set a medicine reminder, reorder essentials, or send an SOS. Choose one below.',
     needsConfirmation: false,
   };
 }
@@ -486,11 +439,11 @@ function applyCorrection(
     const dest = detectDestination(text);
     const ac = detectAcPreference(text);
     if (!dest && ac === undefined) return null;
-    const nextDrop = dest?.name ?? existing.data.drop ?? 'Station';
+    const nextDrop = dest?.name ?? existing.data.drop ?? 'Railway Station';
     const nextAc = ac !== undefined ? ac : Boolean(existing.data.ac);
     const base =
       dest?.baseFare ??
-      KOLKATA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
+      INDIA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
       180;
     return {
       task: 'book_cab',
