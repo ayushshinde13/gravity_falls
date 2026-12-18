@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import http from 'node:http';
 import mongoose from 'mongoose';
 import app from '../src/app.js';
+import { isOriginAllowed, parseAllowedOrigins } from '../src/config/cors.js';
 import { PendingAction } from '../src/models/PendingAction.js';
 import { ActionLog } from '../src/models/ActionLog.js';
 import { User } from '../src/models/User.js';
@@ -382,5 +383,43 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
 
     assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:3000');
     assert.equal(res.headers['access-control-allow-credentials'], 'true');
+  });
+
+  it('CORS: allows Vercel production origin on preflight and GET without 500, and rejects unknown origins without 500', async () => {
+    const preflight = await api('OPTIONS', '/api/summary', undefined, {
+      origin: 'https://gravity-falls-bice.vercel.app',
+      'access-control-request-method': 'GET',
+      'access-control-request-headers': 'content-type',
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(
+      preflight.headers['access-control-allow-origin'],
+      'https://gravity-falls-bice.vercel.app'
+    );
+    assert.equal(preflight.headers['access-control-allow-credentials'], 'true');
+
+    const voiceStatus = await api('GET', '/api/voice/status', undefined, {
+      origin: 'https://gravity-falls-bice.vercel.app',
+    });
+    assert.equal(voiceStatus.status, 200);
+    assert.equal(
+      voiceStatus.headers['access-control-allow-origin'],
+      'https://gravity-falls-bice.vercel.app'
+    );
+
+    const blocked = await api('GET', '/api/health', undefined, {
+      origin: 'https://untrusted.example.com',
+    });
+    assert.equal(blocked.status, 200);
+    assert.equal(blocked.headers['access-control-allow-origin'], undefined);
+
+    const allowedSet = parseAllowedOrigins(
+      'https://demo-a.vercel.app/, http://localhost:3001',
+      'https://demo-b.vercel.app/'
+    );
+    assert.equal(isOriginAllowed('https://demo-a.vercel.app', allowedSet), true);
+    assert.equal(isOriginAllowed('https://demo-b.vercel.app/', allowedSet), true);
+    assert.equal(isOriginAllowed('https://gravity-falls-bice.vercel.app', allowedSet), true);
+    assert.equal(isOriginAllowed('https://evil.example.com', allowedSet), false);
   });
 });
