@@ -38,4 +38,34 @@ describe('NLU Native Script & Keyword Dictionary', () => {
       assert.equal(res.details.data.phoneMask, '+91 98110 •••45');
     }
   });
+
+  it('asks for pickup location and destination location sequentially when user says "Book a cab"', () => {
+    const turn1 = evaluateUtterance('Book a cab', 'en', null, null, false);
+    assert.equal(turn1.task, 'book_cab');
+    assert.equal(turn1.missingField, 'pickup');
+    assert.equal(turn1.needsConfirmation, false);
+
+    const turn2 = evaluateUtterance('Connaught Place', 'en', turn1.details, turn1.missingField, false);
+    assert.equal(turn2.task, 'book_cab');
+    assert.equal(turn2.missingField, 'drop');
+    assert.equal(turn2.needsConfirmation, false);
+    if (turn2.details?.task === 'book_cab') {
+      assert.equal(turn2.details.data.pickup, 'Connaught Place');
+    }
+
+    const turn3 = evaluateUtterance('Airport', 'en', turn2.details, turn2.missingField, false);
+    assert.equal(turn3.task, 'book_cab');
+    assert.equal(turn3.missingField, 'ac');
+    assert.equal(turn3.needsConfirmation, false);
+
+    const turn4 = evaluateUtterance('AC cab', 'en', turn3.details, turn3.missingField, false);
+    assert.equal(turn4.task, 'book_cab');
+    assert.equal(turn4.missingField, null);
+    assert.equal(turn4.needsConfirmation, true);
+    if (turn4.details?.task === 'book_cab') {
+      assert.equal(turn4.details.data.pickup, 'Connaught Place');
+      assert.equal(turn4.details.data.drop, 'Airport');
+      assert.equal(turn4.details.data.ac, true);
+    }
+  });
 });

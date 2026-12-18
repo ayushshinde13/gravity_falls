@@ -242,6 +242,167 @@ function detectDestination(text: string): { name: string; baseFare: number } | n
   return null;
 }
 
+const GENERIC_CAB_LOCATION_WORDS = new Set([
+  'cab',
+  'taxi',
+  'gari',
+  'gaadi',
+  'ride',
+  'auto',
+  'car',
+  'a cab',
+  'ek cab',
+  'my cab',
+  'ac',
+  'non-ac',
+  'non ac',
+  'without ac',
+  'कैब',
+  'टैक्सी',
+  'गाड़ी',
+  'एसी',
+  'नॉन एसी',
+  'नॉन-एसी',
+]);
+
+const HOME_LOCATION_RE =
+  /^(?:home|my\s+home|my\s+house|my\s+address|ghar|mere\s+ghar|mera\s+ghar|ghar\s+par|घर|मेरा\s+घर|मेरे\s+घर)$/i;
+
+const CURRENT_LOCATION_RE = /^(?:here|current\s+location|my\s+location|yahan|yaha|यहाँ|यहा)$/i;
+
+const NON_DESTINATION_TO_VERBS_RE =
+  /^(?:book|take|get|go|ride|order|call|travel|schedule|arrange|confirm|cancel|pick|go\s+out)\b/i;
+
+function stripCabNoise(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^[\s,.:;!?-]+|[\s,.:;!?-]+$/g, '')
+    .replace(
+      /^(?:(?:please|kripya|kindly|mujhe|mujhko|mera|meri|mere|main|humko|hamko|ek|a|an|i\s+want\s+to|want\s+to|need\s+to|book|get|call|need|want|cab|taxi|gari|gaadi|ride|कैब|टैक्सी|गाड़ी|बुक|मुझे|मेरा|एक|कृपया)\s+)+/i,
+      ''
+    )
+    .replace(
+      /(?:\s+(?:please|kripya|jaana|jana|jaane|ke\s+liye|tak|hai|ho|chahiye|book|karo|karna|kar\s+do|kar\s+de|cab|taxi|gari|ride|ac|non-ac|non\s+ac|जाना|है|चाहिए|करो|बुक))+$/i,
+      ''
+    )
+    .trim();
+}
+
+export function normalizeCabLocation(raw: string, userHome?: string): string | undefined {
+  const cleaned = stripCabNoise(raw);
+  if (!cleaned) return undefined;
+  const lower = cleaned.toLowerCase();
+  if (GENERIC_CAB_LOCATION_WORDS.has(lower)) return undefined;
+  if (HOME_LOCATION_RE.test(cleaned)) {
+    return userHome?.trim() || 'Home';
+  }
+  if (CURRENT_LOCATION_RE.test(cleaned)) {
+    return 'Current Location';
+  }
+  return cleaned;
+}
+
+export function hasExplicitPickupCue(text: string, userHome?: string): boolean {
+  const lower = text.toLowerCase();
+  if (
+    /\b(?:from|pickup|pick\s+up|pick\s+me\s+up|starting\s+from)\b/i.test(lower) ||
+    /\b(?:home|ghar|here|yahan|yaha)\b/i.test(lower) ||
+    /(?:^|\s)[a-z\u0900-\u097f]{2,}\s+(?:se|से)(?:\s|$)/i.test(lower) ||
+    /(?:घर|यहाँ|पिकअप)/i.test(text)
+  ) {
+    return true;
+  }
+  if (userHome) {
+    const homeTokens = userHome
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter((t) => t.length >= 4);
+    if (homeTokens.some((tok) => lower.includes(tok))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractCabLocations(
+  text: string,
+  userHome?: string
+): { pickup?: string; drop?: string; baseFare?: number } {
+  let pickup: string | undefined;
+  let drop: string | undefined;
+  let baseFare: number | undefined;
+
+  const resolveDropCandidate = (rawDrop: string) => {
+    const cleaned = rawDrop.trim();
+    if (!cleaned || NON_DESTINATION_TO_VERBS_RE.test(cleaned)) return;
+    const dest = detectDestination(cleaned);
+    if (dest) {
+      drop = dest.name;
+      baseFare = dest.baseFare;
+      return;
+    }
+    const normalized = normalizeCabLocation(cleaned, userHome);
+    if (normalized) {
+      drop = normalized;
+    }
+  };
+
+  // 1. English "from <pickup> to <drop>"
+  const fromToMatch = text.match(
+    /\bfrom\s+([^,.;!?]+?)\s+\bto\s+([^,.;!?]+?)(?=\s*(?:[,.;!?]|\b(?:without\s+ac|non-ac|non\s+ac|ac|cab|taxi|ride|please)\b|$))/i
+  );
+  if (fromToMatch) {
+    pickup = normalizeCabLocation(fromToMatch[1], userHome);
+    resolveDropCandidate(fromToMatch[2]);
+    return { pickup, drop, baseFare };
+  }
+
+  // 2. Hindi/Hinglish "<pickup> se <drop>" or "<pickup> से ..."
+  const seMatch = text.match(
+    /([^,.;!?]+?)\s+(?:se|से)(?:\s+([^,.;!?]+?))?(?=\s*(?:[,.;!?]|\b(?:jaana|jana|jaane|tak|ke\s+liye|book|karo|karna|chahiye|ac|non-ac|non\s+ac|without\s+ac|cab|taxi|ride)\b|जाना|चाहिए|करो|बुक|$))/i
+  );
+  if (seMatch) {
+    const sePickup = normalizeCabLocation(seMatch[1], userHome);
+    if (sePickup) {
+      pickup = sePickup;
+      if (seMatch[2]) {
+        resolveDropCandidate(seMatch[2]);
+      }
+      return { pickup, drop, baseFare };
+    }
+  }
+
+  // 3. Standalone English pickup ("from X", "pickup from X", "pick me up at X")
+  let textWithoutPickup = text;
+  const pickupOnlyMatch =
+    text.match(
+      /\b(?:pick(?:\s+me)?\s*up|starting)(?:\s+(?:from|at|is))?\s+([^,.;!?]+?)(?=\s*(?:[,.;!?]|\b(?:to|drop|and|without\s+ac|non-ac|non\s+ac|ac|cab|taxi|ride|please)\b|$))/i
+    ) ||
+    text.match(
+      /\bfrom\s+([^,.;!?]+?)(?=\s*(?:[,.;!?]|\b(?:to|drop|without\s+ac|non-ac|non\s+ac|ac|cab|taxi|ride|please)\b|$))/i
+    );
+  if (pickupOnlyMatch) {
+    pickup = normalizeCabLocation(pickupOnlyMatch[1], userHome) ?? pickup;
+    textWithoutPickup = text.replace(pickupOnlyMatch[0], ' ');
+  }
+
+  // 4. Destination in remaining text ("Railway Station", "to Connaught Place", etc.)
+  const knownDest = detectDestination(textWithoutPickup);
+  if (knownDest) {
+    drop = knownDest.name;
+    baseFare = knownDest.baseFare;
+  } else {
+    const toOnlyMatch = textWithoutPickup.match(
+      /\bto\s+([^,.;!?]+?)(?=\s*(?:[,.;!?]|\b(?:from|pickup|without\s+ac|non-ac|non\s+ac|ac|cab|taxi|ride|please)\b|$))/i
+    );
+    if (toOnlyMatch) {
+      resolveDropCandidate(toOnlyMatch[1]);
+    }
+  }
+
+  return { pickup, drop, baseFare };
+}
+
 function detectAcPreference(text: string): boolean | undefined {
   const lower = text.toLowerCase();
   if (
@@ -353,8 +514,12 @@ function matchFavourites(text: string, favourites: FallbackFavourite[]): Fallbac
   return matched;
 }
 
-function askQuestion(missingField: string, lang: 'hi' | 'en'): string {
+export function askCabOrTaskQuestion(missingField: string, lang: 'hi' | 'en'): string {
   const map: Record<string, Record<'hi' | 'en', string>> = {
+    pickup: {
+      hi: 'Cab aapko kahan se leni hai?',
+      en: 'Where should the cab pick you up from?',
+    },
     drop: {
       hi: 'Aap kahan jana chahte hain?',
       en: 'Where would you like to go?',
@@ -446,13 +611,23 @@ function finalizeTaskState(
   context: FallbackContext
 ): LlmUnderstandOutput {
   if (task === 'book_cab') {
+    if (!slots.pickup) {
+      return {
+        language: lang,
+        task,
+        slots,
+        missingField: 'pickup',
+        replyText: askCabOrTaskQuestion('pickup', lang),
+        needsConfirmation: false,
+      };
+    }
     if (!slots.drop) {
       return {
         language: lang,
         task,
         slots,
         missingField: 'drop',
-        replyText: askQuestion('drop', lang),
+        replyText: askCabOrTaskQuestion('drop', lang),
         needsConfirmation: false,
       };
     }
@@ -462,7 +637,7 @@ function finalizeTaskState(
         task,
         slots,
         missingField: 'ac',
-        replyText: askQuestion('ac', lang),
+        replyText: askCabOrTaskQuestion('ac', lang),
         needsConfirmation: false,
       };
     }
@@ -474,7 +649,7 @@ function finalizeTaskState(
       task,
       slots,
       missingField: 'contactName',
-      replyText: askQuestion('contactName', lang),
+      replyText: askCabOrTaskQuestion('contactName', lang),
       needsConfirmation: false,
     };
   }
@@ -486,7 +661,7 @@ function finalizeTaskState(
         task,
         slots,
         missingField: 'medicine',
-        replyText: askQuestion('medicine', lang),
+        replyText: askCabOrTaskQuestion('medicine', lang),
         needsConfirmation: false,
       };
     }
@@ -496,7 +671,7 @@ function finalizeTaskState(
         task,
         slots,
         missingField: 'time',
-        replyText: askQuestion('time', lang),
+        replyText: askCabOrTaskQuestion('time', lang),
         needsConfirmation: false,
       };
     }
@@ -508,7 +683,7 @@ function finalizeTaskState(
       task,
       slots,
       missingField: 'items',
-      replyText: askQuestion('items', lang),
+      replyText: askCabOrTaskQuestion('items', lang),
       needsConfirmation: false,
     };
   }
@@ -528,20 +703,23 @@ function applyCorrection(
   existingSlots: Record<string, any>,
   transcript: string,
   contacts: FallbackContact[],
-  favourites: FallbackFavourite[]
+  favourites: FallbackFavourite[],
+  userHome?: string
 ): Record<string, any> | null {
   if (task === 'book_cab') {
-    const dest = detectDestination(transcript);
+    const route = extractCabLocations(transcript, userHome);
     const ac = detectAcPreference(transcript);
-    if (!dest && ac === undefined) return null;
-    const nextDrop = dest?.name ?? existingSlots.drop;
+    if (!route.pickup && !route.drop && ac === undefined) return null;
+    const nextPickup = route.pickup ?? existingSlots.pickup;
+    const nextDrop = route.drop ?? existingSlots.drop;
     const nextAc = ac !== undefined ? ac : existingSlots.ac;
     const baseFare =
-      dest?.baseFare ??
+      route.baseFare ??
       INDIA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
       180;
     return {
       ...existingSlots,
+      pickup: nextPickup,
       drop: nextDrop,
       ac: nextAc,
       fareEstimate: nextAc ? baseFare + 40 : baseFare,
@@ -588,28 +766,54 @@ function fillMissingField(
   missingField: string,
   transcript: string,
   contacts: FallbackContact[],
-  favourites: FallbackFavourite[]
+  favourites: FallbackFavourite[],
+  userHome?: string
 ): Record<string, any> {
   if (task === 'book_cab') {
     const nextSlots = { ...existingSlots };
-    const dest = detectDestination(transcript);
+    const route = extractCabLocations(transcript, userHome);
     const ac = detectAcPreference(transcript);
+
+    if (missingField === 'pickup') {
+      const candidate =
+        route.pickup ??
+        normalizeCabLocation(transcript.replace(/^(?:from|at|pickup)\s+/i, ''), userHome);
+      if (candidate) {
+        nextSlots.pickup = candidate;
+      }
+      if (!nextSlots.drop && route.drop) {
+        nextSlots.drop = route.drop;
+        const base = route.baseFare ?? 180;
+        nextSlots.fareEstimate = typeof nextSlots.ac === 'boolean' && nextSlots.ac ? base + 40 : base;
+      }
+    }
+
     if (missingField === 'drop') {
-      const cleaned = transcript.trim();
-      const isGenericCabWord = /^(cab|taxi|gari|ride)$/i.test(cleaned);
+      const dest = detectDestination(transcript);
       if (dest) {
         nextSlots.drop = dest.name;
         nextSlots.fareEstimate =
           typeof nextSlots.ac === 'boolean' ? (nextSlots.ac ? dest.baseFare + 40 : dest.baseFare) : dest.baseFare;
-      } else if (cleaned && !isGenericCabWord) {
-        nextSlots.drop = cleaned;
-        nextSlots.fareEstimate = typeof nextSlots.ac === 'boolean' && nextSlots.ac ? 220 : 180;
+      } else if (route.drop) {
+        nextSlots.drop = route.drop;
+        const base = route.baseFare ?? 180;
+        nextSlots.fareEstimate = typeof nextSlots.ac === 'boolean' && nextSlots.ac ? base + 40 : base;
+      } else {
+        const directDrop = normalizeCabLocation(
+          transcript.replace(/^(?:to|drop(?:\s+at)?)\s+/i, ''),
+          userHome
+        );
+        if (directDrop) {
+          nextSlots.drop = directDrop;
+          nextSlots.fareEstimate = typeof nextSlots.ac === 'boolean' && nextSlots.ac ? 220 : 180;
+        }
       }
     }
+
     if (ac !== undefined) {
       nextSlots.ac = ac;
       const baseFare =
-        dest?.baseFare ??
+        route.baseFare ??
         INDIA_DESTINATIONS.find((d) => d.name === nextSlots.drop)?.baseFare ??
         180;
       nextSlots.fareEstimate = ac ? baseFare + 40 : baseFare;
@@ -699,7 +903,14 @@ export function keywordFallback(
       };
     }
 
-    const correctedSlots = applyCorrection(activeTask, activeSlots, transcript, contacts, favourites);
+    const correctedSlots = applyCorrection(
+      activeTask,
+      activeSlots,
+      transcript,
+      contacts,
+      favourites,
+      context.userHome
+    );
     if (correctedSlots) {
       return {
         language: lang,
@@ -757,7 +968,15 @@ export function keywordFallback(
       };
     }
 
-    const merged = fillMissingField(activeTask, activeSlots, field, transcript, contacts, favourites);
+    const merged = fillMissingField(
+      activeTask,
+      activeSlots,
+      field,
+      transcript,
+      contacts,
+      favourites,
+      context.userHome
+    );
     return finalizeTaskState(activeTask, merged, lang, context);
   }
 
@@ -800,14 +1019,16 @@ export function keywordFallback(
     text.includes('गाड़ी') ||
     text.includes('कैब')
   ) {
-    const dest = detectDestination(transcript);
+    const route = extractCabLocations(transcript, context.userHome);
     const ac = detectAcPreference(transcript);
-    const cabSlots: Record<string, any> = {
-      pickup: context.userHome || 'Home',
-    };
-    if (dest) {
-      cabSlots.drop = dest.name;
-      cabSlots.fareEstimate = ac ? dest.baseFare + 40 : dest.baseFare;
+    const cabSlots: Record<string, any> = {};
+    if (route.pickup) {
+      cabSlots.pickup = route.pickup;
+    }
+    if (route.drop) {
+      cabSlots.drop = route.drop;
+      const baseFare = route.baseFare ?? 180;
+      cabSlots.fareEstimate = ac ? baseFare + 40 : baseFare;
     }
     if (ac !== undefined) {
       cabSlots.ac = ac;

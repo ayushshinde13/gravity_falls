@@ -12,7 +12,7 @@ Rules:
      "needsConfirmation": boolean
    }
 2. Tasks & required slots:
-   - "book_cab": drop (destination), pickup (defaults to userHome/"Home" if not mentioned), ac (explicit boolean: true or false; NEVER guess ac if user did not specify AC or non-AC).
+   - "book_cab": pickup (pickup location; ask user with missingField="pickup" if not explicitly mentioned in User Utterance — NEVER default pickup to userHome or "Home" unless the user says "home"/"ghar"/"my address"), drop (destination location), ac (explicit boolean: true or false; NEVER guess ac if user did not specify AC or non-AC). Ask missing cab slots one at a time in order: pickup -> drop -> ac.
    - "pay_bill": provider (defaults to "State Electricity Board (BBPS)"), amount, consumerId (from user profile).
    - "call_contact": contactName (match from Saved Contacts if provided), relation, phoneMask.
    - "set_reminder": medicine, time.

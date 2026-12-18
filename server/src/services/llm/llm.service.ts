@@ -6,6 +6,8 @@ import {
   FallbackContact,
   FallbackFavourite,
   MultiTurnContext,
+  askCabOrTaskQuestion,
+  hasExplicitPickupCue,
   isExplicitNo,
   isExplicitYes,
   keywordFallback,
@@ -178,6 +180,45 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
         needsConfirmation: true,
         decisionSource: 'llm',
       };
+    }
+
+    // Post-LLM guard for book_cab: require pickup before drop when user has not provided pickup yet
+    if (validated.task === 'book_cab' && !multiTurn?.inConfirmationPhase) {
+      const nextSlots: Record<string, unknown> = { ...(validated.slots || {}) };
+      const existingPickup =
+        typeof multiTurn?.existingSlots?.pickup === 'string' && multiTurn.existingSlots.pickup.trim()
+          ? multiTurn.existingSlots.pickup
+          : undefined;
+      const shouldRejectAssumedPickup =
+        !existingPickup &&
+        multiTurn?.missingField !== 'pickup' &&
+        !hasExplicitPickupCue(transcript, userHome);
+
+      if (shouldRejectAssumedPickup && nextSlots.pickup) {
+        delete nextSlots.pickup;
+      }
+
+      if (!nextSlots.pickup) {
+        return {
+          ...validated,
+          slots: nextSlots,
+          missingField: 'pickup',
+          replyText: askCabOrTaskQuestion('pickup', validated.language),
+          needsConfirmation: false,
+          decisionSource: 'llm',
+        };
+      }
+
+      if (!nextSlots.drop) {
+        return {
+          ...validated,
+          slots: nextSlots,
+          missingField: 'drop',
+          replyText: askCabOrTaskQuestion('drop', validated.language),
+          needsConfirmation: false,
+          decisionSource: 'llm',
+        };
+      }
     }
 
     return { ...validated, decisionSource: 'llm' };

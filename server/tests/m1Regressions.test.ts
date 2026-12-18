@@ -209,49 +209,79 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.match(res.body.replyText, /Which service would you like/i);
   });
 
-  it('POST /api/understand supports multi-turn clarification (drop -> ac -> confirm) via pendingActionId', async () => {
-    // Turn 1: missing drop
+  it('POST /api/understand supports multi-turn clarification (pickup -> drop -> ac -> confirm) via pendingActionId', async () => {
+    // Turn 1: missing pickup
     const turn1 = await api('POST', '/api/understand', {
       transcript: 'Ek cab book kar do.',
       language: 'hi',
     });
     assert.equal(turn1.status, 200);
     assert.equal(turn1.body.task, 'book_cab');
-    assert.equal(turn1.body.missingField, 'drop');
+    assert.equal(turn1.body.missingField, 'pickup');
     assert.equal(turn1.body.needsConfirmation, false);
     assert.ok(turn1.body.pendingActionId);
 
-    // Turn 2: answer drop -> asks AC preference instead of guessing false
+    // Turn 2: answer pickup -> asks destination (drop)
     const turn2 = await api('POST', '/api/understand', {
-      transcript: 'Railway Station',
+      transcript: 'Connaught Place',
       language: 'hi',
       pendingActionId: turn1.body.pendingActionId,
     });
     assert.equal(turn2.status, 200);
     assert.equal(turn2.body.pendingActionId, turn1.body.pendingActionId);
     assert.equal(turn2.body.task, 'book_cab');
-    assert.equal(turn2.body.details.data.drop, 'Railway Station');
-    assert.equal(turn2.body.missingField, 'ac');
+    assert.equal(turn2.body.details.data.pickup, 'Connaught Place');
+    assert.equal(turn2.body.missingField, 'drop');
     assert.equal(turn2.body.needsConfirmation, false);
 
-    // Turn 3: answer AC -> ready for confirmation
+    // Turn 3: answer drop -> asks AC preference instead of guessing false
     const turn3 = await api('POST', '/api/understand', {
-      transcript: 'AC cab',
+      transcript: 'Railway Station',
       language: 'hi',
       pendingActionId: turn1.body.pendingActionId,
     });
     assert.equal(turn3.status, 200);
     assert.equal(turn3.body.pendingActionId, turn1.body.pendingActionId);
     assert.equal(turn3.body.task, 'book_cab');
-    assert.equal(turn3.body.missingField, null);
-    assert.equal(turn3.body.needsConfirmation, true);
-    assert.equal(turn3.body.details.data.ac, true);
-    assert.equal(turn3.body.details.data.fareEstimate, 220);
+    assert.equal(turn3.body.details.data.pickup, 'Connaught Place');
+    assert.equal(turn3.body.details.data.drop, 'Railway Station');
+    assert.equal(turn3.body.missingField, 'ac');
+    assert.equal(turn3.body.needsConfirmation, false);
+
+    // Turn 4: answer AC -> ready for confirmation
+    const turn4 = await api('POST', '/api/understand', {
+      transcript: 'AC cab',
+      language: 'hi',
+      pendingActionId: turn1.body.pendingActionId,
+    });
+    assert.equal(turn4.status, 200);
+    assert.equal(turn4.body.pendingActionId, turn1.body.pendingActionId);
+    assert.equal(turn4.body.task, 'book_cab');
+    assert.equal(turn4.body.missingField, null);
+    assert.equal(turn4.body.needsConfirmation, true);
+    assert.equal(turn4.body.details.data.pickup, 'Connaught Place');
+    assert.equal(turn4.body.details.data.drop, 'Railway Station');
+    assert.equal(turn4.body.details.data.ac, true);
+    assert.equal(turn4.body.details.data.fareEstimate, 220);
+  });
+
+  it('POST /api/understand extracts pickup and drop directly from "from X to Y" without re-asking pickup', async () => {
+    const res = await api('POST', '/api/understand', {
+      transcript: 'Book an AC cab from Indiranagar to Airport',
+      language: 'en',
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.task, 'book_cab');
+    assert.equal(res.body.missingField, null);
+    assert.equal(res.body.needsConfirmation, true);
+    assert.equal(res.body.details.data.pickup, 'Indiranagar');
+    assert.equal(res.body.details.data.drop, 'Airport');
+    assert.equal(res.body.details.data.ac, true);
   });
 
   it('POST /api/understand inConfirmationPhase: preserves confirmation on unclear speech, edits slots, and cancels cleanly', async () => {
     const turn1 = await api('POST', '/api/understand', {
-      transcript: 'Book an AC cab to Howrah Station',
+      transcript: 'Book an AC cab from Home to Railway Station',
       language: 'en',
     });
     assert.equal(turn1.body.needsConfirmation, true);
@@ -936,6 +966,25 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
       assert.equal(edited.task, 'book_cab');
       assert.equal(edited.needsConfirmation, true);
       assert.equal(edited.slots.ac, true);
+
+      // Post-LLM guard: if user only said "Book a cab" and LLM assumed pickup, force asking pickup first
+      mockPayload = {
+        language: 'en',
+        task: 'book_cab',
+        slots: { pickup: 'Green Park, New Delhi' },
+        missingField: 'drop',
+        replyText: 'Where would you like to go?',
+        needsConfirmation: false,
+      };
+      const forcedPickup = await understandUtterance({
+        transcript: 'Book a cab',
+        language: 'en',
+        userHome: 'Green Park, New Delhi',
+      });
+      assert.equal(forcedPickup.decisionSource, 'llm');
+      assert.equal(forcedPickup.task, 'book_cab');
+      assert.equal(forcedPickup.missingField, 'pickup');
+      assert.equal(forcedPickup.needsConfirmation, false);
     } finally {
       globalThis.fetch = origFetch;
       (env as any).LLM_PROVIDER = origProvider;
