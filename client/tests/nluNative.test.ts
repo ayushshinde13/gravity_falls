@@ -60,12 +60,22 @@ describe('NLU Native Script & Keyword Dictionary', () => {
 
     const turn4 = evaluateUtterance('AC cab', 'en', turn3.details, turn3.missingField, false);
     assert.equal(turn4.task, 'book_cab');
-    assert.equal(turn4.missingField, null);
-    assert.equal(turn4.needsConfirmation, true);
-    if (turn4.details?.task === 'book_cab') {
-      assert.equal(turn4.details.data.pickup, 'Connaught Place');
-      assert.equal(turn4.details.data.drop, 'Airport');
-      assert.equal(turn4.details.data.ac, true);
+    assert.equal(turn4.missingField, 'provider');
+    assert.equal(turn4.needsConfirmation, false);
+    assert.match(turn4.replyText, /Ola ₹460/);
+    assert.match(turn4.replyText, /Uber ₹480/);
+    assert.match(turn4.replyText, /BluSmart ₹500/);
+
+    const turn5 = evaluateUtterance('Uber', 'en', turn4.details, turn4.missingField, false);
+    assert.equal(turn5.task, 'book_cab');
+    assert.equal(turn5.missingField, null);
+    assert.equal(turn5.needsConfirmation, true);
+    if (turn5.details?.task === 'book_cab') {
+      assert.equal(turn5.details.data.pickup, 'Connaught Place');
+      assert.equal(turn5.details.data.drop, 'Airport');
+      assert.equal(turn5.details.data.ac, true);
+      assert.equal(turn5.details.data.provider, 'Uber');
+      assert.equal(turn5.details.data.fareEstimate, 480);
     }
   });
 });

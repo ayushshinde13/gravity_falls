@@ -17,10 +17,18 @@ export type AssistantPhase =
   | 'done'
   | 'emergency';
 
+export interface CabProviderOption {
+  provider: string;
+  fare: number;
+  etaMinutes?: number;
+}
+
 export interface CabDetails {
   pickup: string;
   drop: string;
   ac: boolean;
+  provider?: string;
+  providerOptions?: CabProviderOption[];
   fareEstimate: number;
 }
 

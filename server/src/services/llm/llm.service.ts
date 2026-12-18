@@ -7,10 +7,13 @@ import {
   FallbackFavourite,
   MultiTurnContext,
   askCabOrTaskQuestion,
+  buildCabProviderQuotes,
+  formatCabProviderQuestion,
   hasExplicitPickupCue,
   isExplicitNo,
   isExplicitYes,
   keywordFallback,
+  resolveCabProviderFare,
 } from './keywordFallback.js';
 
 export interface UnderstandOptions {
@@ -219,6 +222,46 @@ export async function understandUtterance(options: UnderstandOptions): Promise<L
           decisionSource: 'llm',
         };
       }
+
+      if (typeof nextSlots.ac !== 'boolean') {
+        return {
+          ...validated,
+          slots: nextSlots,
+          missingField: 'ac',
+          replyText: askCabOrTaskQuestion('ac', validated.language),
+          needsConfirmation: false,
+          decisionSource: 'llm',
+        };
+      }
+
+      if (!nextSlots.provider) {
+        const providerOptions = buildCabProviderQuotes(
+          typeof nextSlots.drop === 'string' ? nextSlots.drop : undefined,
+          nextSlots.ac
+        );
+        const enrichedSlots = {
+          ...nextSlots,
+          providerOptions,
+          fareEstimate:
+            typeof nextSlots.fareEstimate === 'number'
+              ? nextSlots.fareEstimate
+              : providerOptions[0]?.fare ?? 180,
+        };
+        return {
+          ...validated,
+          slots: enrichedSlots,
+          missingField: 'provider',
+          replyText: formatCabProviderQuestion(enrichedSlots, validated.language, userHome),
+          needsConfirmation: false,
+          decisionSource: 'llm',
+        };
+      }
+
+      nextSlots.fareEstimate = resolveCabProviderFare(
+        String(nextSlots.provider),
+        typeof nextSlots.drop === 'string' ? nextSlots.drop : undefined,
+        nextSlots.ac
+      );
     }
 
     return { ...validated, decisionSource: 'llm' };

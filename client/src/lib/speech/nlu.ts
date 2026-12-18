@@ -1,9 +1,12 @@
 import {
+  CAB_PROVIDERS,
   DEMO_CONTACTS,
   DEMO_ELECTRICITY_BILL,
   DEMO_ESSENTIALS,
   INDIA_DESTINATIONS,
   WAKE_WORDS,
+  buildCabProviderQuotes,
+  resolveCabProviderFare,
 } from '../constants';
 import { detectMixedLanguage } from './languages';
 import { fuzzyMatchContact, fuzzyMatchEssentials } from './nameMatch';
@@ -220,6 +223,32 @@ function detectAcPreference(text: string): boolean | undefined {
   return undefined;
 }
 
+function detectCabProvider(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  for (const p of CAB_PROVIDERS) {
+    if (p.aliases.some((a) => lower.includes(a))) {
+      return p.name;
+    }
+  }
+  return undefined;
+}
+
+function formatCabProviderQuestion(details: Partial<CabDetails>, lang: AppLanguage): string {
+  const pickup = details.pickup ?? 'Home';
+  const drop = details.drop ?? 'Destination';
+  const ac = Boolean(details.ac);
+  const quotes =
+    details.providerOptions && details.providerOptions.length > 0
+      ? details.providerOptions
+      : buildCabProviderQuotes(drop, ac);
+  const optionsSummary = quotes.map((q) => `${q.provider} ₹${q.fare}`).join(', ');
+  const acLabel = ac ? 'AC' : 'Non-AC';
+  if (lang === 'hi') {
+    return `${pickup} se ${drop} (${acLabel}) ke trip prices: ${optionsSummary}. Aap kaun-si cab book karna chahenge?`;
+  }
+  return `Trip prices from ${pickup} to ${drop} (${acLabel}): ${optionsSummary}. Which cab option would you like?`;
+}
+
 function detectTime(text: string): string | undefined {
   const match = text.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|baje|बजे))/i);
   if (match) return match[1].trim();
@@ -270,7 +299,7 @@ function detectIntent(text: string): TaskId | 'unknown' {
   }
 
   // 3. Book Cab
-  const cabTokens = ['cab', 'taxi', 'station', 'hospital', 'auto', 'ride', 'jaana', 'jana', 'airport', 'metro', 'कैब', 'टैक्सी', 'स्टेशन', 'अस्पताल', 'जाना'];
+  const cabTokens = ['cab', 'taxi', 'station', 'hospital', 'auto', 'ride', 'ola', 'uber', 'rapido', 'blusmart', 'indrive', 'jaana', 'jana', 'airport', 'metro', 'कैब', 'टैक्सी', 'स्टेशन', 'अस्पताल', 'जाना'];
   if (cabTokens.some((w) => tokenSet.has(w) || norm.includes(w))) {
     return 'book_cab';
   }
@@ -311,13 +340,14 @@ export function formatReadbackReply(details: TaskDetails, lang: AppLanguage): st
       const pickup = details.data.pickup ?? 'Home';
       const drop = details.data.drop ?? 'Railway Station';
       const isAc = Boolean(details.data.ac);
-      const fare = details.data.fareEstimate ?? 180;
+      const providerPrefix = details.data.provider ? `${details.data.provider} ` : '';
+      const fare =
+        details.data.fareEstimate ??
+        resolveCabProviderFare(details.data.provider, drop, isAc);
       if (lang === 'hi') {
-        return `${pickup === 'Home' ? 'Ghar' : pickup} se ${drop}, ${
-          isAc ? 'AC cab' : 'non-AC cab'
-        }, kiraya lagbhag ₹${fare}. Kya main book kar doon?`;
+        return `${providerPrefix}${isAc ? 'AC' : 'non-AC'} cab, ${pickup === 'Home' ? 'Ghar' : pickup} se ${drop}, trip price ₹${fare}. Kya main book kar doon?`;
       }
-      return `${pickup} to ${drop}, ${isAc ? 'AC cab' : 'non-AC cab'}, fare about ₹${fare}. Is this right? Should I confirm?`;
+      return `${providerPrefix}${isAc ? 'AC' : 'non-AC'} cab from ${pickup} to ${drop}, trip price ₹${fare}. Is this right? Should I confirm?`;
     }
     case 'pay_bill': {
       const amount = details.data.amount ?? DEMO_ELECTRICITY_BILL.amount;
@@ -496,12 +526,17 @@ export function evaluateUtterance(
   if (intent === 'book_cab') {
     const route = extractCabLocations(cleaned, context?.homeAddress);
     const ac = detectAcPreference(cleaned);
-    const baseFare = route.baseFare ?? 180;
+    const provider = detectCabProvider(cleaned);
     const cab: Partial<CabDetails> = {
       pickup: route.pickup,
       drop: route.drop,
       ac,
-      fareEstimate: route.drop ? (ac ? baseFare + 40 : baseFare) : undefined,
+      provider,
+      providerOptions: ac !== undefined ? buildCabProviderQuotes(route.drop, ac) : undefined,
+      fareEstimate:
+        route.drop || provider
+          ? resolveCabProviderFare(provider, route.drop, Boolean(ac))
+          : undefined,
     };
     return finalizeTaskState({ task: 'book_cab', data: cab }, lang);
   }
@@ -590,14 +625,13 @@ function applyCorrection(
   if (existing.task === 'book_cab') {
     const route = extractCabLocations(text, userHome);
     const ac = detectAcPreference(text);
-    if (!route.pickup && !route.drop && ac === undefined) return null;
+    const provider = detectCabProvider(text);
+    if (!route.pickup && !route.drop && ac === undefined && !provider) return null;
     const nextPickup = route.pickup ?? existing.data.pickup;
     const nextDrop = route.drop ?? existing.data.drop ?? 'Railway Station';
     const nextAc = ac !== undefined ? ac : Boolean(existing.data.ac);
-    const base =
-      route.baseFare ??
-      INDIA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
-      180;
+    const nextProvider = provider ?? existing.data.provider;
+    const providerOptions = buildCabProviderQuotes(nextDrop, nextAc);
     return {
       task: 'book_cab',
       data: {
@@ -605,7 +639,9 @@ function applyCorrection(
         pickup: nextPickup,
         drop: nextDrop,
         ac: nextAc,
-        fareEstimate: nextAc ? base + 40 : base,
+        provider: nextProvider,
+        providerOptions,
+        fareEstimate: resolveCabProviderFare(nextProvider, nextDrop, nextAc),
       },
     };
   }
@@ -698,11 +734,23 @@ function fillMissingField(
     if (missingField === 'ac' || acPref !== undefined) {
       const isAc = acPref !== undefined ? acPref : !answer.toLowerCase().includes('non');
       nextData.ac = isAc;
-      const base =
-        route.baseFare ??
-        INDIA_DESTINATIONS.find((d) => d.name === nextData.drop)?.baseFare ??
-        180;
-      nextData.fareEstimate = isAc ? base + 40 : base;
+    }
+
+    const provider = detectCabProvider(answer);
+    if (provider) {
+      nextData.provider = provider;
+    }
+
+    if (nextData.ac !== undefined) {
+      nextData.providerOptions = buildCabProviderQuotes(nextData.drop, Boolean(nextData.ac));
+    }
+
+    if (nextData.drop || nextData.provider) {
+      nextData.fareEstimate = resolveCabProviderFare(
+        nextData.provider,
+        nextData.drop,
+        Boolean(nextData.ac)
+      );
     }
 
     return {
@@ -798,6 +846,25 @@ function finalizeTaskState(details: TaskDetails, lang: AppLanguage): NluResult {
         details,
         missingField: 'ac',
         replyText: askQuestion('book_cab', 'ac', lang),
+        needsConfirmation: false,
+      };
+    }
+    if (!details.data.provider) {
+      const providerOptions = buildCabProviderQuotes(details.data.drop, details.data.ac);
+      const nextDetails: TaskDetails = {
+        task: 'book_cab',
+        data: {
+          ...details.data,
+          providerOptions,
+          fareEstimate: details.data.fareEstimate ?? providerOptions[0]?.fare ?? 180,
+        },
+      };
+      return {
+        language: lang,
+        task: 'book_cab',
+        details: nextDetails,
+        missingField: 'provider',
+        replyText: formatCabProviderQuestion(nextDetails.data, lang),
         needsConfirmation: false,
       };
     }

@@ -209,7 +209,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.match(res.body.replyText, /Which service would you like/i);
   });
 
-  it('POST /api/understand supports multi-turn clarification (pickup -> drop -> ac -> confirm) via pendingActionId', async () => {
+  it('POST /api/understand supports multi-turn clarification (pickup -> drop -> ac -> provider -> confirm) via pendingActionId', async () => {
     // Turn 1: missing pickup
     const turn1 = await api('POST', '/api/understand', {
       transcript: 'Ek cab book kar do.',
@@ -248,7 +248,7 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.equal(turn3.body.missingField, 'ac');
     assert.equal(turn3.body.needsConfirmation, false);
 
-    // Turn 4: answer AC -> ready for confirmation
+    // Turn 4: answer AC -> asks cab provider options (Ola, Uber, Rapido, BluSmart, inDrive) with trip prices
     const turn4 = await api('POST', '/api/understand', {
       transcript: 'AC cab',
       language: 'hi',
@@ -257,31 +257,51 @@ describe('M1 Regressions: Safety Gate, Multi-Turn, Validation, Ownership & Secur
     assert.equal(turn4.status, 200);
     assert.equal(turn4.body.pendingActionId, turn1.body.pendingActionId);
     assert.equal(turn4.body.task, 'book_cab');
-    assert.equal(turn4.body.missingField, null);
-    assert.equal(turn4.body.needsConfirmation, true);
-    assert.equal(turn4.body.details.data.pickup, 'Connaught Place');
-    assert.equal(turn4.body.details.data.drop, 'Railway Station');
-    assert.equal(turn4.body.details.data.ac, true);
-    assert.equal(turn4.body.details.data.fareEstimate, 220);
+    assert.equal(turn4.body.missingField, 'provider');
+    assert.equal(turn4.body.needsConfirmation, false);
+    assert.match(turn4.body.replyText, /Ola ₹220/);
+    assert.match(turn4.body.replyText, /Uber ₹240/);
+    assert.match(turn4.body.replyText, /Rapido ₹190/);
+    assert.equal(turn4.body.details.data.providerOptions.length, 5);
+
+    // Turn 5: choose Uber -> reads back trip price and asks final confirmation
+    const turn5 = await api('POST', '/api/understand', {
+      transcript: 'Uber',
+      language: 'hi',
+      pendingActionId: turn1.body.pendingActionId,
+    });
+    assert.equal(turn5.status, 200);
+    assert.equal(turn5.body.pendingActionId, turn1.body.pendingActionId);
+    assert.equal(turn5.body.task, 'book_cab');
+    assert.equal(turn5.body.missingField, null);
+    assert.equal(turn5.body.needsConfirmation, true);
+    assert.equal(turn5.body.details.data.pickup, 'Connaught Place');
+    assert.equal(turn5.body.details.data.drop, 'Railway Station');
+    assert.equal(turn5.body.details.data.ac, true);
+    assert.equal(turn5.body.details.data.provider, 'Uber');
+    assert.equal(turn5.body.details.data.fareEstimate, 240);
   });
 
-  it('POST /api/understand extracts pickup and drop directly from "from X to Y" without re-asking pickup', async () => {
+  it('POST /api/understand extracts pickup and drop directly from "from X to Y" and presents cab options with prices', async () => {
     const res = await api('POST', '/api/understand', {
       transcript: 'Book an AC cab from Indiranagar to Airport',
       language: 'en',
     });
     assert.equal(res.status, 200);
     assert.equal(res.body.task, 'book_cab');
-    assert.equal(res.body.missingField, null);
-    assert.equal(res.body.needsConfirmation, true);
+    assert.equal(res.body.missingField, 'provider');
+    assert.equal(res.body.needsConfirmation, false);
     assert.equal(res.body.details.data.pickup, 'Indiranagar');
     assert.equal(res.body.details.data.drop, 'Airport');
     assert.equal(res.body.details.data.ac, true);
+    assert.match(res.body.replyText, /Ola ₹460/);
+    assert.match(res.body.replyText, /Uber ₹480/);
+    assert.match(res.body.replyText, /BluSmart ₹500/);
   });
 
   it('POST /api/understand inConfirmationPhase: preserves confirmation on unclear speech, edits slots, and cancels cleanly', async () => {
     const turn1 = await api('POST', '/api/understand', {
-      transcript: 'Book an AC cab from Home to Railway Station',
+      transcript: 'Book an AC Ola cab from Home to Railway Station',
       language: 'en',
     });
     assert.equal(turn1.body.needsConfirmation, true);

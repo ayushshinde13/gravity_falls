@@ -242,6 +242,87 @@ function detectDestination(text: string): { name: string; baseFare: number } | n
   return null;
 }
 
+export interface CabProviderSpec {
+  name: string;
+  aliases: string[];
+  priceOffset: number;
+  etaMinutes: number;
+}
+
+export interface CabProviderQuote {
+  provider: string;
+  fare: number;
+  etaMinutes: number;
+}
+
+export const CAB_PROVIDERS: CabProviderSpec[] = [
+  { name: 'Ola', aliases: ['ola', 'ओला'], priceOffset: 0, etaMinutes: 4 },
+  { name: 'Uber', aliases: ['uber', 'उबर', 'ऊबर'], priceOffset: 20, etaMinutes: 5 },
+  { name: 'Rapido', aliases: ['rapido', 'रैपिडो'], priceOffset: -30, etaMinutes: 3 },
+  { name: 'BluSmart', aliases: ['blusmart', 'blu smart', 'ब्लूस्मार्ट'], priceOffset: 40, etaMinutes: 6 },
+  { name: 'inDrive', aliases: ['indrive', 'in drive', 'इन्ड्राइव'], priceOffset: -15, etaMinutes: 5 },
+];
+
+export function detectCabProvider(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  for (const provider of CAB_PROVIDERS) {
+    if (provider.aliases.some((alias) => lower.includes(alias))) {
+      return provider.name;
+    }
+  }
+  return undefined;
+}
+
+export function getRouteBaseFare(drop?: string): number {
+  if (!drop) return 180;
+  const normalized = drop.toLowerCase();
+  const matched = INDIA_DESTINATIONS.find(
+    (d) => d.name.toLowerCase() === normalized || d.aliases.some((a) => normalized.includes(a))
+  );
+  return matched?.baseFare ?? 180;
+}
+
+export function buildCabProviderQuotes(drop: string | undefined, ac: boolean): CabProviderQuote[] {
+  const routeFare = getRouteBaseFare(drop) + (ac ? 40 : 0);
+  return CAB_PROVIDERS.map((p) => ({
+    provider: p.name,
+    fare: Math.max(70, routeFare + p.priceOffset),
+    etaMinutes: p.etaMinutes,
+  }));
+}
+
+export function resolveCabProviderFare(
+  providerName: string | undefined,
+  drop: string | undefined,
+  ac: boolean
+): number {
+  const quotes = buildCabProviderQuotes(drop, ac);
+  const match = providerName
+    ? quotes.find((q) => q.provider.toLowerCase() === providerName.toLowerCase())
+    : undefined;
+  return match?.fare ?? getRouteBaseFare(drop) + (ac ? 40 : 0);
+}
+
+export function formatCabProviderQuestion(
+  slots: Record<string, any>,
+  lang: 'hi' | 'en',
+  userHome?: string
+): string {
+  const pickup = slots.pickup || userHome || 'Home';
+  const drop = slots.drop || 'Destination';
+  const ac = Boolean(slots.ac);
+  const quotes: CabProviderQuote[] =
+    Array.isArray(slots.providerOptions) && slots.providerOptions.length > 0
+      ? slots.providerOptions
+      : buildCabProviderQuotes(drop, ac);
+  const listStr = quotes.map((q) => `${q.provider} ₹${q.fare}`).join(', ');
+  const acLabel = ac ? 'AC' : 'Non-AC';
+  if (lang === 'hi') {
+    return `${pickup} se ${drop} (${acLabel}) ke trip prices: ${listStr}. Aap kaun-si cab book karna chahenge?`;
+  }
+  return `Trip prices from ${pickup} to ${drop} (${acLabel}): ${listStr}. Which cab option would you like?`;
+}
+
 const GENERIC_CAB_LOCATION_WORDS = new Set([
   'cab',
   'taxi',
@@ -559,11 +640,13 @@ function formatReadbackReply(
       const pickup = slots.pickup || context.userHome || 'Home';
       const drop = slots.drop || 'Railway Station';
       const acStr = slots.ac ? 'AC' : 'Non-AC';
-      const finalFare = slots.fareEstimate ?? 180;
+      const providerPrefix = slots.provider ? `${slots.provider} ` : '';
+      const finalFare =
+        slots.fareEstimate ?? resolveCabProviderFare(slots.provider, drop, Boolean(slots.ac));
       if (lang === 'hi') {
-        return `${pickup} se ${drop}, ${acStr} cab, kiraya lagbhag ₹${finalFare}. Kya main book kar doon?`;
+        return `${providerPrefix}${acStr} cab, ${pickup} se ${drop}, trip price ₹${finalFare}. Kya main book kar doon?`;
       }
-      return `Cab from ${pickup} to ${drop} (${acStr}), estimated fare ₹${finalFare}. Should I book it?`;
+      return `${providerPrefix}${acStr} cab from ${pickup} to ${drop}, trip price ₹${finalFare}. Should I book it?`;
     }
     case 'pay_bill': {
       const amount = slots.amount ?? 1420;
@@ -641,6 +724,22 @@ function finalizeTaskState(
         needsConfirmation: false,
       };
     }
+    if (!slots.provider) {
+      const providerOptions = buildCabProviderQuotes(slots.drop, slots.ac);
+      const nextSlots = {
+        ...slots,
+        providerOptions,
+        fareEstimate: slots.fareEstimate ?? providerOptions[0]?.fare ?? 180,
+      };
+      return {
+        language: lang,
+        task,
+        slots: nextSlots,
+        missingField: 'provider',
+        replyText: formatCabProviderQuestion(nextSlots, lang, context.userHome),
+        needsConfirmation: false,
+      };
+    }
   }
 
   if (task === 'call_contact' && !slots.contactName) {
@@ -709,20 +808,22 @@ function applyCorrection(
   if (task === 'book_cab') {
     const route = extractCabLocations(transcript, userHome);
     const ac = detectAcPreference(transcript);
-    if (!route.pickup && !route.drop && ac === undefined) return null;
+    const provider = detectCabProvider(transcript);
+    if (!route.pickup && !route.drop && ac === undefined && !provider) return null;
     const nextPickup = route.pickup ?? existingSlots.pickup;
     const nextDrop = route.drop ?? existingSlots.drop;
-    const nextAc = ac !== undefined ? ac : existingSlots.ac;
-    const baseFare =
-      route.baseFare ??
-      INDIA_DESTINATIONS.find((d) => d.name === nextDrop)?.baseFare ??
-      180;
+    const nextAc = ac !== undefined ? ac : Boolean(existingSlots.ac);
+    const nextProvider = provider ?? existingSlots.provider;
+    const providerOptions = buildCabProviderQuotes(nextDrop, nextAc);
+    const fareEstimate = resolveCabProviderFare(nextProvider, nextDrop, nextAc);
     return {
       ...existingSlots,
       pickup: nextPickup,
       drop: nextDrop,
       ac: nextAc,
-      fareEstimate: nextAc ? baseFare + 40 : baseFare,
+      provider: nextProvider,
+      providerOptions,
+      fareEstimate,
     };
   }
 
@@ -812,12 +913,26 @@ function fillMissingField(
 
     if (ac !== undefined) {
       nextSlots.ac = ac;
-      const baseFare =
-        route.baseFare ??
-        INDIA_DESTINATIONS.find((d) => d.name === nextSlots.drop)?.baseFare ??
-        180;
-      nextSlots.fareEstimate = ac ? baseFare + 40 : baseFare;
     }
+
+    const provider = detectCabProvider(transcript);
+    if (provider) {
+      nextSlots.provider = provider;
+    }
+
+    if (typeof nextSlots.ac === 'boolean') {
+      nextSlots.providerOptions = buildCabProviderQuotes(nextSlots.drop, nextSlots.ac);
+    }
+
+    const resolvedFare = resolveCabProviderFare(
+      nextSlots.provider,
+      nextSlots.drop,
+      Boolean(nextSlots.ac)
+    );
+    if (nextSlots.drop || nextSlots.provider) {
+      nextSlots.fareEstimate = resolvedFare;
+    }
+
     return nextSlots;
   }
 
@@ -1015,23 +1130,38 @@ export function keywordFallback(
     text.includes('taxi') ||
     text.includes('gari') ||
     text.includes('ride') ||
+    text.includes('ola') ||
+    text.includes('uber') ||
+    text.includes('rapido') ||
+    text.includes('blusmart') ||
+    text.includes('indrive') ||
     text.includes('टैक्सी') ||
     text.includes('गाड़ी') ||
     text.includes('कैब')
   ) {
     const route = extractCabLocations(transcript, context.userHome);
     const ac = detectAcPreference(transcript);
+    const provider = detectCabProvider(transcript);
     const cabSlots: Record<string, any> = {};
     if (route.pickup) {
       cabSlots.pickup = route.pickup;
     }
     if (route.drop) {
       cabSlots.drop = route.drop;
-      const baseFare = route.baseFare ?? 180;
-      cabSlots.fareEstimate = ac ? baseFare + 40 : baseFare;
     }
     if (ac !== undefined) {
       cabSlots.ac = ac;
+      cabSlots.providerOptions = buildCabProviderQuotes(cabSlots.drop, ac);
+    }
+    if (provider) {
+      cabSlots.provider = provider;
+    }
+    if (cabSlots.drop || cabSlots.provider) {
+      cabSlots.fareEstimate = resolveCabProviderFare(
+        cabSlots.provider,
+        cabSlots.drop,
+        Boolean(cabSlots.ac)
+      );
     }
     return finalizeTaskState('book_cab', cabSlots, lang, context);
   }

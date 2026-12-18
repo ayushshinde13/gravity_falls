@@ -28,7 +28,8 @@ export function ConfirmationScreen({
 
   if (details?.task === 'book_cab') {
     primaryLine = `${details.data.pickup ?? 'Home'} → ${details.data.drop ?? 'Station'}`;
-    secondaryLine = details.data.ac ? content.demo.labels.acYes : content.demo.labels.acNo;
+    const acLabel = details.data.ac ? content.demo.labels.acYes : content.demo.labels.acNo;
+    secondaryLine = details.data.provider ? `${details.data.provider} • ${acLabel}` : acLabel;
     highlightLine = `≈ ₹${details.data.fareEstimate ?? 180}`;
   } else if (details?.task === 'pay_bill') {
     primaryLine = details.data.provider ?? 'State Electricity Board';

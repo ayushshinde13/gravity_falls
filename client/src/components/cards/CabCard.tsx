@@ -9,6 +9,8 @@ export function CabCard({ data }: { data: Partial<CabDetails> }) {
   const l = content.demo.labels;
 
   const cabLabel = language === 'hi' ? 'लोकल सिटी कैब' : 'Local City Cab';
+  const acText = data.ac ? l.acYes : l.acNo;
+  const typeWithProvider = data.provider ? `${data.provider} • ${acText}` : acText;
 
   return (
     <div className="space-y-3">
@@ -31,7 +33,7 @@ export function CabCard({ data }: { data: Partial<CabDetails> }) {
         <div className="rounded-xl border border-[#E3DACA] bg-[#FBF6EC] p-3">
           <dt className="text-[15px] font-semibold text-[#1A1A17]">{l.cabType}</dt>
           <dd className="mt-1 font-serif text-[22px] font-bold text-[#1A1A17]">
-            {data.ac ? l.acYes : l.acNo}
+            {typeWithProvider}
           </dd>
         </div>
 

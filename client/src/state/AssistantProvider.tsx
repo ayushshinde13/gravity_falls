@@ -118,10 +118,12 @@ const AssistantContext = createContext<AssistantContextValue | null>(null);
 function summarizeTask(details: TaskDetails | null): string {
   if (!details) return 'Voice Action';
   switch (details.task) {
-    case 'book_cab':
-      return `${details.data.pickup ?? 'Home'} → ${details.data.drop ?? 'Station'} (${
+    case 'book_cab': {
+      const providerPrefix = details.data.provider ? `${details.data.provider}: ` : '';
+      return `${providerPrefix}${details.data.pickup ?? 'Home'} → ${details.data.drop ?? 'Station'} (${
         details.data.ac ? 'AC' : 'Non-AC'
       }, ~₹${details.data.fareEstimate ?? 180})`;
+    }
     case 'pay_bill':
       return `Electricity Bill (${details.data.consumerId ?? 'EB-700019'}) — ₹${details.data.amount ?? 1420}`;
     case 'call_contact':
@@ -707,6 +709,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
             pickup: userProfile.homeAddress || (language === 'hi' ? 'घर' : 'Home'),
             drop: language === 'hi' ? 'रेलवे स्टेशन' : 'Railway Station',
             ac: false,
+            provider: 'Ola',
             fareEstimate: 180,
           },
         },

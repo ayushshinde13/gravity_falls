@@ -1,4 +1,4 @@
-import type { SavedContact, SavedEssential } from '../types/intent';
+import type { CabProviderOption, SavedContact, SavedEssential } from '../types/intent';
 
 export const WAKE_WORDS = ['sahayak', 'sahay', 'सहायक'];
 
@@ -124,3 +124,48 @@ export const INDIA_DESTINATIONS: DestinationPreset[] = [
     baseFare: 150,
   },
 ];
+
+export interface CabProviderConfig {
+  name: string;
+  aliases: string[];
+  priceOffset: number;
+  etaMinutes: number;
+}
+
+export const CAB_PROVIDERS: CabProviderConfig[] = [
+  { name: 'Ola', aliases: ['ola', 'ओला'], priceOffset: 0, etaMinutes: 4 },
+  { name: 'Uber', aliases: ['uber', 'उबर', 'ऊबर'], priceOffset: 20, etaMinutes: 5 },
+  { name: 'Rapido', aliases: ['rapido', 'रैपिडो'], priceOffset: -30, etaMinutes: 3 },
+  { name: 'BluSmart', aliases: ['blusmart', 'blu smart', 'ब्लूस्मार्ट'], priceOffset: 40, etaMinutes: 6 },
+  { name: 'inDrive', aliases: ['indrive', 'in drive', 'इन्ड्राइव'], priceOffset: -15, etaMinutes: 5 },
+];
+
+export function getCabRouteBaseFare(drop?: string): number {
+  if (!drop) return 180;
+  const lower = drop.toLowerCase();
+  const found = INDIA_DESTINATIONS.find(
+    (d) => d.name.toLowerCase() === lower || d.aliases.some((a) => lower.includes(a.toLowerCase()))
+  );
+  return found?.baseFare ?? 180;
+}
+
+export function buildCabProviderQuotes(drop: string | undefined, ac: boolean): CabProviderOption[] {
+  const routeFare = getCabRouteBaseFare(drop) + (ac ? 40 : 0);
+  return CAB_PROVIDERS.map((p) => ({
+    provider: p.name,
+    fare: Math.max(70, routeFare + p.priceOffset),
+    etaMinutes: p.etaMinutes,
+  }));
+}
+
+export function resolveCabProviderFare(
+  providerName: string | undefined,
+  drop: string | undefined,
+  ac: boolean
+): number {
+  const quotes = buildCabProviderQuotes(drop, ac);
+  const match = providerName
+    ? quotes.find((q) => q.provider.toLowerCase() === providerName.toLowerCase())
+    : undefined;
+  return match?.fare ?? getCabRouteBaseFare(drop) + (ac ? 40 : 0);
+}

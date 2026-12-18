@@ -180,7 +180,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
 
   it('POST /api/understand transcript (a): cab booking without AC', async () => {
     const res = await api('POST', '/api/understand', {
-      transcript: 'Mujhe ghar se station jaana hai, ek cab book karo, AC nahi chahiye.',
+      transcript: 'Mujhe ghar se station jaana hai, ek Ola cab book karo, AC nahi chahiye.',
       language: 'hi',
     });
     console.log('[AUDIT RUNTIME] (a) Cab Booking ->', JSON.stringify(res.body));
@@ -189,6 +189,7 @@ describe('PART 2: Server Runtime Checks (HTTP API)', () => {
     assert.equal(res.body.task, 'book_cab');
     assert.equal(res.body.needsConfirmation, true);
     assert.equal(res.body.details.data.ac, false);
+    assert.equal(res.body.details.data.provider, 'Ola');
     assert.ok(res.body.decisionSource, 'decisionSource must be present');
   });
 

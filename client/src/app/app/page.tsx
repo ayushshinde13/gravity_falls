@@ -30,6 +30,7 @@ import { TranscriptView } from '@/components/voice/TranscriptView';
 import { SummaryStrip } from '@/components/dashboard/SummaryStrip';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAssistant } from '@/hooks/useAssistant';
+import { buildCabProviderQuotes } from '@/lib/constants';
 import type { TaskId } from '@/types/intent';
 
 function VoiceDemoInner() {
@@ -189,6 +190,54 @@ function VoiceDemoInner() {
             </div>
 
             {/* Active Phase Card */}
+            {state.phase === 'clarifying' &&
+              state.details?.task === 'book_cab' &&
+              state.missingField === 'provider' && (
+                <div className="mt-6 rounded-2xl border-2 border-[#1A1A17] bg-[#FBF6EC] p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-serif text-[20px] font-bold text-[#1A1A17]">
+                      {language === 'hi'
+                        ? 'कैब विकल्प और ट्रिप किराया चुनें'
+                        : 'Choose Cab Option & Trip Price'}
+                    </p>
+                    <span className="rounded-full border border-[#1A1A17]/30 bg-[#F5B50A]/20 px-2.5 py-0.5 text-[12px] font-bold uppercase tracking-wider text-[#1A1A17]">
+                      Demo
+                    </span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {(state.details.data.providerOptions &&
+                    state.details.data.providerOptions.length > 0
+                      ? state.details.data.providerOptions
+                      : buildCabProviderQuotes(
+                          state.details.data.drop,
+                          Boolean(state.details.data.ac)
+                        )
+                    ).map((opt) => (
+                      <button
+                        key={opt.provider}
+                        type="button"
+                        onClick={() => submitUtterance(opt.provider)}
+                        className="flex min-h-[64px] items-center justify-between rounded-xl border-2 border-[#1A1A17] bg-[#FFFFFF] px-4 py-3 text-left transition-colors hover:bg-[#F5B50A]"
+                      >
+                        <span>
+                          <span className="block font-serif text-[20px] font-bold text-[#1A1A17]">
+                            {opt.provider}
+                          </span>
+                          {opt.etaMinutes ? (
+                            <span className="block text-[14px] font-medium text-[#4A473F]">
+                              {opt.etaMinutes} {language === 'hi' ? 'मिनट दूर' : 'min away'}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="font-serif text-[22px] font-bold text-[#1A1A17]">
+                          ₹{opt.fare}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             {state.phase === 'confirmation' && state.details && (
               <div className="mt-6">
                 <ConfirmationCard
